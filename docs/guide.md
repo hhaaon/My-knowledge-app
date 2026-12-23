@@ -47,6 +47,15 @@ You need JDK 21, Node 22.12 or later, and PostgreSQL 18. These steps assume Post
    cd frontend; npm install; cd ..
    ```
 
+4. For the AI features, install [Ollama](https://ollama.com) and download two free models. Ollama must be running when you use them.
+
+   ```powershell
+   ollama pull gemma4:e4b
+   ollama pull bge-m3
+   ```
+
+   The first writes: advice, wordings, key points and ideas from documents. The second finds ideas by meaning. Everything else works without them.
+
 ## Run
 
 Double-click `start.cmd`, wait for the backend to start, then open **http://localhost:8080**. Press Ctrl+C in its window to stop.
@@ -63,13 +72,13 @@ Your account is at the bottom of the left panel; on the iPhone it is the person 
 
 ## Use it on your iPhone
 
-The iPhone and the PC use the same database on the PC, so there is nothing to synchronize. Tailscale gives the iPhone a private, encrypted connection to the PC from anywhere. Only your own devices, and those of people you share the PC with, can reach the app.
+The iPhone and the PC use the same database on the PC, so there is nothing to synchronize. Tailscale gives the iPhone a private, encrypted connection to the PC from anywhere. Only your own devices, and those of people you share the PC with, can reach the app, unless you [open it to the internet](#use-it-without-tailscale-on-the-phone).
 
 **Once, on the PC**
 
 1. Install Tailscale and sign in: `winget install Tailscale.Tailscale`
-2. In the Tailscale admin console, under Machines, give the PC a neutral name. The secure address needs a certificate, and certificate names are listed publicly. Your notes are not.
-3. In a new PowerShell window, run `tailscale serve --bg 8080`. If it shows a link, open it, allow HTTPS, and run the command again. The setting survives restarts.
+2. In a new PowerShell window, give the PC a name that is easy to remember and says nothing about you, such as `tailscale set --hostname=my-library`. It becomes part of the address, which is listed publicly because it needs a certificate. Your notes are not. If another of your devices already has the name, Tailscale adds a number.
+3. Run `tailscale serve --bg 8080`. If it shows a link, open it, allow HTTPS, and run the command again. The setting survives restarts.
 4. Close the app if it is running, then start it with `start.cmd`. It prints the iPhone address, such as `https://my-pc.example.ts.net`.
 
 **Once, on the iPhone**
@@ -79,6 +88,8 @@ The iPhone and the PC use the same database on the PC, so there is nothing to sy
 3. Open the app from its new icon while connected and log in there. It then also stores what it needs to open offline.
 
 **Without a connection**, the app still opens and keeps new ideas on the iPhone. They are sent when you next open it and the PC can be reached. Do not delete the icon while ideas are waiting: they would be lost. Browsing and filing need the connection.
+
+**If you rename the PC later**, its address changes. First open the app on the iPhone and let waiting ideas be sent. Then rename the PC, run `tailscale serve --bg 8080` again (or `tailscale funnel --bg 8080` if the app is open to the internet), restart the app, and add the new address to the Home Screen. Change it in the shortcut below too.
 
 ### Share from YouTube, X or Safari
 
@@ -140,6 +151,8 @@ Good to know:
 
 ## Keep every idea once
 
+![Filing a Vietnamese quote, with the five closest principles in the library](images/file.png)
+
 When you file an idea from the Inbox, the app shows the five principles closest in meaning, also when one is in English and the other in Vietnamese. Choose one to add the idea to it as another version, or press **It is a new principle**. You see the same list while you write a new principle in the Library.
 
 The list is a hint, not a verdict: the closest principle is often related without being the same. If what you expect is missing, search for it.
@@ -152,20 +165,13 @@ The list is a hint, not a verdict: the closest principle is often related withou
 
 All versions, tags and connections come together, and the other title and explanation are kept as a version. The principle that stays keeps its own category and picture, and takes over the other's only if it has none. A merge cannot be undone.
 
-This uses the free search model `bge-m3` on your PC. When Ollama is off, the app compares words instead and says so.
+This uses the free search model `bge-m3` on your PC. When Ollama is off, the app compares words instead and says so. After you add many ideas at once, it needs a few minutes to prepare them; the list says so and updates by itself.
 
 ## Ask for advice
 
 Press **Ask** and write what is on your mind, in English or Vietnamese. The app finds the principles and quotes that fit by meaning, not only by words, and the model on your PC answers from them. The numbers in the answer lead to what it is based on. You can ask follow-up questions.
 
-It needs two models, once:
-
-```powershell
-ollama pull gemma4:e4b
-ollama pull bge-m3
-```
-
-Without `bge-m3`, ideas are found only by shared words. After you add many ideas at once, it takes a few minutes until all can be found by meaning.
+It needs the two models from the [setup](#one-time-setup). Without `bge-m3`, ideas are found only by shared words. After you add many ideas at once, it takes a few minutes until all can be found by meaning.
 
 - **Nothing is stored.** The conversation is only in the open page. It is gone when you press **New conversation**, reload or close the app.
 - **The internet** is used only when a question needs facts, and only then are a few search words sent to Wikipedia. Your question and your notes stay on the PC. The page shows which words were sent. Clear **Look up facts on the internet** to prevent it.
@@ -181,6 +187,8 @@ knowledge:
 ```
 
 ## Read a document
+
+![Choosing which chapters of a book to read](images/chapters.png)
 
 Open **Inbox**, press **Read a document**, then **Choose a file**: a PDF, EPUB, Word (`.docx`), text or Markdown file of up to 300 MB. Then choose the chapters you want, or the whole document. The free model on your PC reads them and lists the principles it finds: first up to ten main ideas, taken from everything it read, then the rest, both in reading order. Each comes with the passage it is based on and the page or chapter.
 
@@ -198,9 +206,11 @@ Nothing leaves your PC. The app keeps the text of the document but not the file,
 
 A principle should be short and make sense without the quote, which is hard to write. When you add, file or edit one, press **Help me write it**: the app suggests up to three wordings from the quote, or one for each idea if a note holds several. Each comes with a category and tags, taken from yours where they fit; a category you do not have yet is marked as new. What you entered as category or tags yourself is kept. Choose one and change it as you like. Nothing is saved until you save it.
 
-It is free and private, because the model runs in Ollama on your PC (see *Research people* for installing it). It is a small model and can miss the point, so compare the suggestion with the quote. The first request after a break takes longer, about 20 seconds, because the model has to load.
+It is free and private, because the model runs in Ollama on your PC (see the [setup](#one-time-setup)). It is a small model and can miss the point, so compare the suggestion with the quote. The first request after a break takes longer, about 20 seconds, because the model has to load.
 
 ## Pictures
+
+![A principle with its picture](images/principle.png)
 
 Every principle can have a picture. The text model thinks of a scene that fits the idea, and an image model draws it. Both are free and run on your PC, so your notes stay there.
 
@@ -250,11 +260,7 @@ knowledge:
 
 On a person's page, press **Research this person** and choose the right one from the Wikipedia articles found. The app then shows Wikipedia's introduction, checks whether your saved quotes appear on Wikiquote, and picks out up to four key points. If nobody fits, it offers a web search link.
 
-It is free and needs no account. The key points come from a small AI model that [Ollama](https://ollama.com) runs on your PC, so Ollama must be running with the model installed:
-
-```powershell
-ollama pull gemma4:e4b
-```
+It is free and needs no account. The key points come from a small AI model that [Ollama](https://ollama.com) runs on your PC, so Ollama must be running with the model from the [setup](#one-time-setup).
 
 Without Ollama you still get everything except the key points. Each point is shown with the sentence it is based on, and the app drops any point whose sentence is not in the article. The model can still word a point badly, so read the sentence too.
 

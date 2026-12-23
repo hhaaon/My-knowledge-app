@@ -92,7 +92,7 @@ export async function ask(question: string, internet: boolean) {
   } catch {
     if (!control.signal.aborted) {
       fail(answer ? 'The connection to your PC was lost before the answer was complete.'
-        : 'Your PC cannot be reached. Check that it is on and that Tailscale is connected.')
+        : 'Your PC cannot be reached. Check that it is on and the app is running there. If you use Tailscale on this device, check that it is connected.')
     }
   } finally {
     if (running === control) running = null

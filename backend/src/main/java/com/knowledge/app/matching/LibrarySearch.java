@@ -43,8 +43,11 @@ public class LibrarySearch {
 
     /** @param quote the wording that is closest, or null when that is the principle's own */
     public record Near(long id, String title, String statement, Quote quote) {}
-    /** @param byMeaning false when only words could be compared */
-    public record Closest(boolean byMeaning, List<Near> principles) {}
+    /**
+     * @param byMeaning false when only words could be compared
+     * @param waiting principles with a text that is still too new to be compared, so a better one may be missing
+     */
+    public record Closest(boolean byMeaning, long waiting, List<Near> principles) {}
 
     private static final Logger log = LoggerFactory.getLogger(LibrarySearch.class);
     /** Themes named by the model are less certain than the question itself. */
@@ -121,14 +124,16 @@ public class LibrarySearch {
      */
     public Closest closest(List<String> texts, Long except, int limit) {
         List<Idea> ideas = all().stream().filter(i -> except == null || i.id() != except).toList();
-        if (ideas.isEmpty() || texts.isEmpty()) return new Closest(true, List.of());
+        if (ideas.isEmpty() || texts.isEmpty()) return new Closest(true, 0, List.of());
         record Scored(Idea idea, int text, double score) {}
         List<Scored> scored = new ArrayList<>();
         boolean byMeaning = true;
+        long waiting = 0;
         try {
             List<float[]> asked = model.embed(texts.stream().map(t -> shorten(t, 1000)).toList());
             vectors.prepare(texts(ideas), PREPARE_NOW);
             Map<String, float[]> ready = vectors.ready(texts(ideas));
+            waiting = ideas.stream().filter(idea -> !ready.keySet().containsAll(idea.texts())).count();
             for (Idea idea : ideas) {
                 for (int i = 0; i < idea.texts().size(); i++) {
                     float[] vector = ready.get(idea.texts().get(i));
@@ -155,7 +160,7 @@ public class LibrarySearch {
         Map<Long, Scored> best = new LinkedHashMap<>();
         scored.stream().sorted(Comparator.comparingDouble(Scored::score).reversed())
                 .forEach(s -> best.putIfAbsent(s.idea().id(), s));
-        return new Closest(byMeaning, best.values().stream().limit(limit).map(s -> new Near(s.idea().id(), s.idea().title(),
+        return new Closest(byMeaning, waiting, best.values().stream().limit(limit).map(s -> new Near(s.idea().id(), s.idea().title(),
                 s.idea().statement(), s.text() == 0 ? null : s.idea().quotes().get(s.text() - 1))).toList());
     }
 

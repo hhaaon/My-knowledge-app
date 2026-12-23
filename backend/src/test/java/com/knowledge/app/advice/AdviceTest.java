@@ -179,6 +179,20 @@ class AdviceTest {
     }
 
     @Test
+    void saysWhenSomePrinciplesAreTooNewToBeCompared() throws Exception {
+        for (int i = 0; i < 40; i++) principle("New idea " + i);
+        long latest = principle("Another risk");
+        String idea = "{\"texts\": [\"A risk\"]}";
+        // 32 texts are prepared at once, of 43 principles and a quote.
+        mvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON).content(idea)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.waiting").value(12)).andExpect(jsonPath("$.principles[0].id").value(ruin));
+        library.prepare();
+        mvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON).content(idea))
+                .andExpect(jsonPath("$.waiting").value(0))
+                .andExpect(jsonPath("$.principles[?(@.id == " + latest + ")]").isNotEmpty());
+    }
+
+    @Test
     void comparesAnIdeaByWordsWhenTheModelIsOff() throws Exception {
         principle("The work of others");
         ModelException off = mock();

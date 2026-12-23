@@ -27,6 +27,8 @@ export type PrincipleDetail = Omit<PrincipleSummary, 'people' | 'expressionCount
 export type Matches = {
   /** False when the search model is off and only words were compared. */
   byMeaning: boolean
+  /** How many are too new to be compared yet. */
+  waiting: number
   principles: { id: number; title: string; statement: string; quote: { text: string; person: string | null } | null }[]
 }
 /** Made by the user between two principles; a and b are in no particular order. */
@@ -146,7 +148,7 @@ export async function api<T = void>(method: string, path: string, body?: unknown
       signal: AbortSignal.timeout(timeout),
     })
   } catch {
-    throw new Error('Your PC cannot be reached. Check that it is on and that Tailscale is connected.')
+    throw new Error('Your PC cannot be reached. Check that it is on and the app is running there. If you use Tailscale on this device, check that it is connected.')
   }
   const text = await response.text().catch(() => '')
   if (response.status === 401) reportLoggedOut()

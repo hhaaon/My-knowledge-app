@@ -20,18 +20,25 @@ export function ClosestPrinciples({ texts, except, heading, onPick }: {
     queryFn: () => api<Matches>('POST', '/matches', { texts: JSON.parse(wanted), except }, 60_000),
     enabled: wanted !== '[]',
     placeholderData: keepPreviousData,
+    // Until the PC has prepared every principle, a better one may still turn up.
+    refetchInterval: (query) => query.state.data?.waiting ? 5_000 : false,
   })
   if (wanted === '[]') return null
   if (closest.isPending) return <p role="status" className="working">Looking for the same idea in your library.</p>
   if (closest.error) return <ErrorNote error={closest.error} />
-  const { byMeaning, principles } = closest.data
-  if (principles.length === 0) {
+  const { byMeaning, waiting, principles } = closest.data
+  if (principles.length === 0 && !waiting) {
     return byMeaning ? null : <p className="muted">The search model on your PC is off, and no principle shares words with this idea.</p>
   }
   return (
     <section className="closest" aria-label={heading}>
       <h3>{heading}</h3>
       {!byMeaning && <p className="muted">The search model on your PC is off, so only shared words were compared.</p>}
+      {waiting > 0 && (
+        <p role="status" className="working">
+          {waiting} {waiting === 1 ? 'principle is' : 'principles are'} still being prepared, so a closer one may appear.
+        </p>
+      )}
       <ul className="list suggestions">
         {principles.map((p) => (
           <li key={p.id}>

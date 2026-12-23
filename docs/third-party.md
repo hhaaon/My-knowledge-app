@@ -5,7 +5,7 @@ What the app bundles, downloads or calls, and the conditions to respect when dis
 | Component | Used for | Licence or terms |
 |---|---|---|
 | [Gemma 4 E4B](https://ollama.com/library/gemma4) through [Ollama](https://ollama.com) | Wording, connections, key points, picture scenes, principles in documents | Model: Apache 2.0 |
-| [BGE-M3](https://ollama.com/library/bge-m3) through Ollama | Finding ideas by meaning, repeats and main ideas in documents | MIT |
+| [BGE-M3](https://ollama.com/library/bge-m3) through Ollama | Finding ideas by meaning, the closest principles, repeats and main ideas in documents | MIT |
 | [Apache PDFBox](https://pdfbox.apache.org) | Reading PDF files | Apache 2.0 |
 | [jsoup](https://jsoup.org) | Reading EPUB and Word files | MIT |
 | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | Running the image model | MIT |

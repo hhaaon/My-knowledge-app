@@ -8,7 +8,7 @@ The same idea turns up in books, videos and podcasts, worded differently each ti
 
 ![The library, with a quote of the day and principles grouped by category](docs/images/library.png)
 
-It runs on your own computer, works on your iPhone over a private connection, and uses AI models that run locally. No subscription is needed. Family and friends can join, each with a private library of their own.
+It runs on your own computer, works on your iPhone wherever you are, and uses AI models that run locally. No subscription is needed. Family and friends can join, each with a private library of their own.
 
 ## Features
 
@@ -27,9 +27,23 @@ It runs on your own computer, works on your iPhone over a private connection, an
 
 The app suggests and you decide: AI suggestions are never saved to your ideas or connections without your approval.
 
+**One idea, however it is worded.** A Vietnamese quote finds the English principle it belongs to.
+
+![Filing a Vietnamese quote, with the five closest principles in the library](docs/images/file.png)
+
+**A map of your ideas**, with connections suggested by a local model.
+
 ![A principle on the map, with suggested connections shown as dotted lines](docs/images/map.png)
 
+**Advice built on your own principles**, with the ones it used.
+
 ![An answer to a question, with the principles it is based on](docs/images/ask.png)
+
+**Principles from a book**, each with the passage it is based on.
+
+![The main ideas of a chapter, with their passages](docs/images/document.png)
+
+**The same library on the iPhone.**
 
 <p align="center">
   <img src="docs/images/phone-library.png" width="280" alt="The library on an iPhone-sized screen">
@@ -37,14 +51,14 @@ The app suggests and you decide: AI suggestions are never saved to your ideas or
   <img src="docs/images/phone-map.png" width="280" alt="The map in dark mode on an iPhone-sized screen">
 </p>
 
-<sub>Screenshots show invented sample data.</sub>
+<sub>The notes and people in these screenshots are invented. The book is *As a Man Thinketh* by James Allen, which is in the public domain.</sub>
 
 ## How it works
 
 ```mermaid
 flowchart LR
     PC[Browser on the PC] --> API
-    Phone[iPhone app] -->|Tailscale, private HTTPS| API
+    Phone[iPhone app] -->|HTTPS through Tailscale| API
     API[Spring Boot API] --> DB[(PostgreSQL)]
     API --> LLM[Ollama<br>text and search models]
     API --> IMG[stable-diffusion.cpp<br>image model]
@@ -60,6 +74,7 @@ flowchart LR
 Some decisions behind it:
 
 - **Small models get small jobs.** Suggesting connections takes two requests, one to propose and one to judge, because a small model pads its first list with far-fetched links.
+- **Closest, not "the same".** In a trial with 36 sayings, no similarity score could tell the same idea from a merely similar one. So the app shows the five closest principles and never claims a match.
 - **AI claims are checked in code.** A key point about a person is dropped if the sentence it cites is not in the article. An answer that names someone away from their own quote gets a warning.
 - **Principles do not answer medical or legal questions.** Those use only looked-up facts, however well a principle seems to fit.
 - **Nothing captured gets lost.** Ideas are stored on the device first and removed only once the server confirms. Sending one twice is harmless.
@@ -71,12 +86,12 @@ The start and setup scripts are for Windows. You need JDK 21, Node 22.12 or late
 
 1. Follow the [one-time setup](docs/guide.md#one-time-setup) to create the database and enter its password.
 2. For the AI features, run `ollama pull gemma4:e4b` and `ollama pull bge-m3`.
-3. Double-click `start.cmd` and open http://localhost:8080.
+3. Double-click `start.cmd`, open http://localhost:8080 on the same computer, and create your account.
 
-The [user guide](docs/guide.md) covers the iPhone, pictures, voices and backups.
+The [user guide](docs/guide.md) explains every feature, using the app on an iPhone, inviting people, and backups.
 
 > [!WARNING]
-> The app is made for you and people you know. By default only your own devices reach it. Read [this section](docs/guide.md#use-it-without-tailscale-on-the-phone) before you open it to the internet.
+> The app is made for you and people you know. At first it can be reached only from your PC, and with Tailscale also from your own devices. Read [this section](docs/guide.md#use-it-without-tailscale-on-the-phone) before you open it to the internet.
 
 ## Development
 
