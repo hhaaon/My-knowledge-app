@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api, get, useChange, type Report } from '../api/api'
 import { account, forget, forgetAll } from '../api/account'
 import { useOutbox } from '../api/outbox'
@@ -36,6 +37,11 @@ export function AccountPage() {
       {me.owner && <Reports />}
       <Password />
       <Apps />
+      <section>
+        <h2>Feedback</h2>
+        <p>Is something broken, or could it be better?</p>
+        <Link className="button" to="/feedback">Report a problem or suggest something</Link>
+      </section>
       {!me.owner && <Leave />}
     </>
   )
@@ -83,6 +89,7 @@ function People() {
 const REPORTED: Record<string, string> = {
   ANSWER: 'Answer from Ask', WORDING: 'Help with wording', CONNECTIONS: 'Suggested connections',
   PICTURE: 'Picture', KEY_POINTS: 'Key points about a person', DOCUMENT_IDEA: 'Idea from a document',
+  PROBLEM: 'Problem in the app', SUGGESTION: 'Suggestion',
 }
 
 function Reports() {
@@ -90,16 +97,16 @@ function Reports() {
   const remove = useChange((id: number) => api('DELETE', `/reports/${id}`))
   return (
     <section>
-      <h2>Reported AI results</h2>
-      <p>What people, you included, found wrong or offensive. They chose to send you these texts.</p>
+      <h2>Reports and suggestions</h2>
+      <p>What people, you included, sent about the app and about what its AI made.</p>
       <ErrorNote error={reports.error ?? remove.error} />
       {reports.data?.length === 0 && <p className="muted">Nothing reported.</p>}
       {reports.data?.map((r) => (
         <div key={r.id} className="connection">
           <div>
-            {r.comment || 'No comment'}
+            <span className="reported">{r.comment || 'No comment'}</span>
             <p>{REPORTED[r.kind]} · {r.person} · {day(r.createdAt)}</p>
-            <details><summary>What was sent</summary><p className="reported">{r.content}</p></details>
+            {r.content && <details><summary>{r.kind === 'PROBLEM' ? 'Where it happened' : 'What was sent'}</summary><p className="reported">{r.content}</p></details>}
           </div>
           <button type="button" className="quiet" onClick={() => remove.mutate(r.id)}>Delete</button>
         </div>

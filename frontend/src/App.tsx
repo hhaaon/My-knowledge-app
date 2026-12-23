@@ -4,6 +4,7 @@ import { NavLink, Route, Routes, useLocation } from 'react-router'
 import { account, onLoggedOut, remember } from './api/account'
 import { get, type InboxItem } from './api/api'
 import { AccountLink } from './components/AccountLink'
+import { FeedbackLink } from './components/FeedbackLink'
 import { Capture } from './components/Capture'
 import { DialogHost } from './components/dialog'
 import { ErrorNote } from './components/ErrorNote'
@@ -14,6 +15,7 @@ import { AskPage } from './pages/AskPage'
 import { DocumentPage } from './pages/DocumentPage'
 import { DocumentsPage } from './pages/DocumentsPage'
 import { FileItemPage } from './pages/FileItemPage'
+import { FeedbackPage } from './pages/FeedbackPage'
 import { GraphPage } from './pages/GraphPage'
 import { InboxPage } from './pages/InboxPage'
 import { LibraryPage } from './pages/LibraryPage'
@@ -60,6 +62,7 @@ function Library() {
         <Capture />
         <MusicButton />
         <NowPlaying />
+        <FeedbackLink />
         <AccountLink />
       </header>
       <main>
@@ -75,6 +78,7 @@ function Library() {
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/documents/:id" element={<DocumentPage />} />
           <Route path="/account" element={<AccountPage />} />
+          <Route path="/feedback" element={<FeedbackPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

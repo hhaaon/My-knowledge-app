@@ -3,7 +3,6 @@ package com.knowledge.app.report;
 import com.knowledge.app.account.CurrentAccount;
 import com.knowledge.app.common.NotFoundException;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -20,12 +19,20 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
-/** Bad AI answers. Everybody can report one; only the owner, who chooses the models, reads them. */
+/** Bad AI results, errors in the app and suggestions for it. Everybody can send them; only the owner reads them. */
 @RestController
 @RequestMapping("/api/reports")
 class ReportController {
-    enum Kind { ANSWER, WORDING, CONNECTIONS, PICTURE, KEY_POINTS, DOCUMENT_IDEA }
-    record ReportInput(@NotNull Kind kind, @NotBlank @Size(max = 20_000) String content, @NotNull @Size(max = 2000) String comment) {}
+    enum Kind { ANSWER, WORDING, CONNECTIONS, PICTURE, KEY_POINTS, DOCUMENT_IDEA, PROBLEM, SUGGESTION }
+    /**
+     * @param content what the model wrote; for a problem, where it happened
+     * @param comment what the person says about it
+     */
+    record ReportInput(@NotNull Kind kind, @NotNull @Size(max = 20_000) String content, @NotNull @Size(max = 5000) String comment) {
+        boolean isEmpty() {
+            return (kind == Kind.PROBLEM || kind == Kind.SUGGESTION ? comment : content).isBlank();
+        }
+    }
     /** @param person who sent it */
     record Report(long id, String person, Kind kind, String content, String comment, Instant createdAt) {}
 
@@ -38,6 +45,7 @@ class ReportController {
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     void add(@Valid @RequestBody ReportInput input) {
+        if (input.isEmpty()) throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Write something first");
         db.sql("insert into report (account_id, kind, content, comment) values (:account, :kind, :content, :comment)")
                 .param("account", CurrentAccount.get().id()).param("kind", input.kind().name())
                 .param("content", input.content()).param("comment", input.comment().strip()).update();

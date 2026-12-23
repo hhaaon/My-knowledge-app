@@ -333,6 +333,12 @@ class AccountTest {
         send(post("/api/reports").cookie(ann), "{\"kind\": \"OTHER\", \"content\": \"x\", \"comment\": \"\"}").andExpect(status().isBadRequest());
         send(post("/api/reports"), "{\"kind\": \"PICTURE\", \"content\": \"P\", \"comment\": \"\"}").andExpect(status().isCreated());
         mvc.perform(get("/api/reports").cookie(ann)).andExpect(status().isForbidden());
+        // Errors in the app and suggestions need words of their own instead.
+        for (String kind : List.of("PROBLEM", "SUGGESTION")) {
+            send(post("/api/reports").cookie(ann), "{\"kind\": \"" + kind + "\", \"content\": \"Page: /graph\", \"comment\": \" \"}").andExpect(status().isBadRequest());
+            int sent = read(sendAndList(ann, "{\"kind\": \"" + kind + "\", \"content\": \"\", \"comment\": \"The map is empty\"}"), "$[0].id");
+            mvc.perform(delete("/api/reports/" + sent)).andExpect(status().isNoContent());
+        }
         mvc.perform(delete("/api/reports/1").cookie(ann)).andExpect(status().isForbidden());
 
         ResultActions all = mvc.perform(get("/api/reports")).andExpect(jsonPath("$[*].person", contains("Owner", "Ann")))
@@ -347,6 +353,11 @@ class AccountTest {
         Cookie ann = invite("Ann");
         send(post("/api/inbox").cookie(ann).header("X-Account", "1"), "{\"text\": \"x\"}").andExpect(status().isUnauthorized());
         send(post("/api/inbox").cookie(ann).header("X-Account", "2"), "{\"text\": \"x\"}").andExpect(status().isCreated());
+    }
+
+    private ResultActions sendAndList(Cookie from, String report) throws Exception {
+        send(post("/api/reports").cookie(from), report).andExpect(status().isCreated());
+        return mvc.perform(get("/api/reports")).andExpect(jsonPath("$[0].comment").value("The map is empty"));
     }
 
     private Cookie invite(String name) throws Exception {

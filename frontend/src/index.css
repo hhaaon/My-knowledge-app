@@ -54,7 +54,7 @@ nav a.active { color: var(--accent); background: color-mix(in oklab, var(--accen
 .music .icon { width: 1.1rem; height: 1.1rem; }
 .music:hover:not(:disabled) { color: var(--ink); }
 .music[aria-pressed=true], .music[aria-pressed=true]:hover:not(:disabled) { color: var(--accent); }
-.music.phone { display: none; }
+.music.phone, .feedback-phone { display: none; }
 .now-playing { margin: 0; padding: 0 .75rem; font-size: .85rem; }
 .now-playing .row { flex-wrap: nowrap; }
 .now-playing input { flex: 1; min-width: 0; width: 0; padding: 0; accent-color: var(--accent); }
@@ -64,7 +64,8 @@ nav a.active { color: var(--accent); background: color-mix(in oklab, var(--accen
   font-size: .8rem; font-weight: 600; line-height: 1.5rem; color: var(--on-accent); background: var(--accent);
 }
 
-a.music { position: relative; margin-top: 0; border-radius: 8px; text-decoration: none; }
+a.music, a.music:hover:not(:disabled) { margin-top: 0; }
+a.music { position: relative; border-radius: 8px; text-decoration: none; }
 a.music.active, a.music.active:hover { color: var(--accent); }
 
 /* Before logging in */
@@ -256,6 +257,7 @@ dialog h2 { margin: 0 0 .5rem; }
   .wide { display: none; }
   .heading:has(.phone) { gap: .25rem; }
   .heading .phone + button { margin-left: .5rem; }
+  .feedback-phone { display: block; margin: 1.5rem 0 .5rem; padding: .6rem; text-align: center; color: var(--muted); }
   a.music.phone, a.music.phone:hover { margin: 0; }
   .music.phone .icon { width: 1.4rem; height: 1.4rem; }
   nav a, nav a:hover { position: relative; flex-direction: column; gap: .1rem; padding: .3rem; font-size: .8rem; color: var(--muted); background: none; }

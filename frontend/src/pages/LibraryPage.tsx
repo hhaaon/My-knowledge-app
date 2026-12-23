@@ -12,6 +12,7 @@ import { WritingHelp } from '../components/WritingHelp'
 import { expressionDraft, expressionInput, principleDraft, principleInput } from '../components/forms'
 import { Avatar } from '../components/look'
 import { AccountLink } from '../components/AccountLink'
+import { FeedbackLink } from '../components/FeedbackLink'
 import { MusicButton } from '../components/Music'
 import { PictureCover } from '../components/Picture'
 
@@ -123,6 +124,7 @@ export function LibraryPage() {
           </li>
         ))}
       </ul>
+      <FeedbackLink phone />
     </>
   )
 }

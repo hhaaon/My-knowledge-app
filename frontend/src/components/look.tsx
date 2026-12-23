@@ -11,6 +11,7 @@ const PATHS = {
   ask: 'M4 5h16v11H11.5L7 20v-4H4zM9.8 8.9a2.200 2.200 0 1 1 3.100 2c-.6.300-.9.700-.9 1.300M12 13.900v.01',
   music: 'M9 18V5.5l11-2V16M9 18a3 3 0 1 1-6 0 3 3 0 0 1 6 0M20 16a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
   account: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.500 20.500c0-3.800 3.300-6 7.500-6s7.500 2.200 7.500 6',
+  feedback: 'M4 5h16v11H11.5L7 20v-4H4zM8 9h8M8 12h5',
   inbox: 'M3 13l3-8h12l3 8v6H3zM3 13h5l1.5 3h5L16 13h5',
 }
 export function Icon({ name }: { name: keyof typeof PATHS }) {

@@ -19,6 +19,7 @@ How to set up the app and use each feature. For an overview, see the [README](..
 - [Listen](#listen)
 - [Research people](#research-people)
 - [Report a bad AI result](#report-a-bad-ai-result)
+- [Report a problem or suggest something](#report-a-problem-or-suggest-something)
 - [Connect another app](#connect-another-app)
 - [Back up](#back-up)
 
@@ -274,6 +275,12 @@ Without Ollama you still get everything except the key points. Each point is sho
 The models can be wrong, or write something offensive. **Report a problem** stands under everything they make: answers, wordings, suggested connections, pictures, key points about people and ideas from documents. You can add what is wrong.
 
 Reports go to the owner of the PC, who reads and deletes them on the account page. A number next to the owner's name shows how many there are. A report contains only the text it names before you send it, not the rest of your library. For a picture that is the title of the principle, so describe what is wrong with it. Nothing is sent to anyone outside the PC.
+
+## Report a problem or suggest something
+
+Press **Feedback** in the left panel. On a phone the link is at the end of the Library, and on your account page. Choose **A problem** or **A suggestion**, and write it in your own words.
+
+It goes to the same list on the owner's account page. A problem also sends which browser you use and which page you came from, but nothing from your library.
 
 ## Connect another app
 
