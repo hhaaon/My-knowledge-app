@@ -6,6 +6,8 @@ import { DialogHost } from './components/dialog'
 import { Icon } from './components/look'
 import { MusicButton, NowPlaying } from './components/Music'
 import { AskPage } from './pages/AskPage'
+import { DocumentPage } from './pages/DocumentPage'
+import { DocumentsPage } from './pages/DocumentsPage'
 import { FileItemPage } from './pages/FileItemPage'
 import { GraphPage } from './pages/GraphPage'
 import { InboxPage } from './pages/InboxPage'
@@ -43,6 +45,8 @@ export default function App() {
           <Route path="/ask" element={<AskPage />} />
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/inbox/:id" element={<FileItemPage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
+          <Route path="/documents/:id" element={<DocumentPage />} />
           <Route path="*" element={<p>Page not found.</p>} />
         </Routes>
       </main>

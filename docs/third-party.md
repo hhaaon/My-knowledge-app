@@ -4,8 +4,10 @@ What the app bundles, downloads or calls, and the conditions to respect when dis
 
 | Component | Used for | Licence or terms |
 |---|---|---|
-| [Gemma 4 E4B](https://ollama.com/library/gemma4) through [Ollama](https://ollama.com) | Wording, connections, key points, picture scenes | Model: Apache 2.0 |
-| [BGE-M3](https://ollama.com/library/bge-m3) through Ollama | Finding ideas by meaning | MIT |
+| [Gemma 4 E4B](https://ollama.com/library/gemma4) through [Ollama](https://ollama.com) | Wording, connections, key points, picture scenes, principles in documents | Model: Apache 2.0 |
+| [BGE-M3](https://ollama.com/library/bge-m3) through Ollama | Finding ideas by meaning, repeats in documents | MIT |
+| [Apache PDFBox](https://pdfbox.apache.org) | Reading PDF files | Apache 2.0 |
+| [jsoup](https://jsoup.org) | Reading EPUB and Word files | MIT |
 | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | Running the image model | MIT |
 | FLUX.2 klein **4B** and Qwen3 4B | Pictures | Apache 2.0. Do not switch to FLUX.2 klein 9B: its licence forbids commercial use |
 | Bach recordings by Kimiko Ishizaka | Music | CC0 1.0; sources in [`README.txt`](../frontend/public/music/README.txt) |

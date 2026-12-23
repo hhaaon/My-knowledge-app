@@ -1,0 +1,114 @@
+package com.knowledge.app.document;
+
+import java.util.*;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+
+import com.knowledge.app.document.DocumentReader.Part;
+
+/**
+ * As much text as the model reads at once.
+ * @param offsets where each page or chapter starts, the first at 0
+ * @param labels what those are called, with null for unnamed ones
+ */
+record Section(String text, int[] offsets, String[] labels) {
+    /** @param locator the page or chapter it starts on, or null */
+    record Passage(String text, String locator) {}
+    private record Token(String word, int start, int end) {}
+
+    /** Leaves room for the instructions and the answer; Vietnamese takes about twice the room of English. */
+    static final int LENGTH = 6000;
+    private static final int MIN_PASSAGE = 20;
+    private static final int MAX_SENTENCES = 4;
+    /** Below this, the words are too different to be a careless copy of the same passage. */
+    private static final double SIMILAR = 0.8;
+    private static final Pattern WORD = Pattern.compile("[\\p{L}\\p{M}\\p{N}]+");
+    /** Where a long line stops in the middle of a sentence, because the paper or the screen ended. Short ones may be verse. */
+    private static final Pattern WRAPPED = Pattern.compile("(?<=[^\\n]{40}[\\p{L}\\p{N},])\\n(?=\\p{Ll}(?![).]))");
+    private static final Pattern SENTENCE_END = Pattern.compile("[.!?…]+[\"”’')\\]]*\\s+|\\n+");
+
+    static List<Section> split(List<Part> parts) {
+        var joined = new StringBuilder();
+        var starts = new TreeMap<Integer, String>();
+        for (Part part : parts) {
+            if (part.text().isEmpty()) continue;
+            starts.put(joined.length(), part.label() == null ? "" : part.label());
+            // A sentence may continue on the next page.
+            joined.append(part.text()).append(part.label() != null && part.label().startsWith("PDF") ? ' ' : '\n');
+        }
+        String all = WRAPPED.matcher(joined).replaceAll(" ");   // of the same length, so the starts stay right
+        List<Section> sections = new ArrayList<>();
+        for (int start = 0; start < all.length(); ) {
+            // The last one may be a little longer, rather than leaving a scrap.
+            int end = all.length() - start <= LENGTH * 5 / 4 ? all.length() : start + cut(all.substring(start, start + LENGTH));
+            var marks = new TreeMap<Integer, String>();
+            marks.put(0, starts.floorEntry(start).getValue());
+            for (var mark : starts.subMap(start, false, end, false).entrySet()) marks.put(mark.getKey() - start, mark.getValue());
+            sections.add(new Section(all.substring(start, end), marks.keySet().stream().mapToInt(i -> i).toArray(),
+                    marks.values().toArray(String[]::new)));
+            start = end;
+        }
+        return sections;
+    }
+
+    /** After the last sentence that ends in the final third, else after a word. */
+    private static int cut(String text) {
+        int last = SENTENCE_END.matcher(text).results().mapToInt(MatchResult::end).max().orElse(0);
+        if (last >= LENGTH * 2 / 3) return last;
+        int space = text.lastIndexOf(' ');
+        return space > 0 ? space + 1 : text.length();
+    }
+
+    /**
+     * The document's own words for a passage the model claims to have copied. Small models leave out or change a word now
+     * and then, so the most similar sentences count too. Empty if there is nothing like it, because models invent things.
+     */
+    Optional<Passage> find(String copied) {
+        if (copied == null || copied.strip().length() < MIN_PASSAGE) return Optional.empty();
+        List<Token> tokens = tokens(text);
+        List<String> wanted = tokens(copied).stream().map(Token::word).toList();
+        if (wanted.isEmpty()) return Optional.empty();
+        int exact = Collections.indexOfSubList(tokens.stream().map(Token::word).toList(), wanted);
+        if (exact >= 0) return Optional.of(passage(tokens.get(exact).start(), tokens.get(exact + wanted.size() - 1).end()));
+
+        List<Integer> bounds = new ArrayList<>(List.of(0));
+        SENTENCE_END.matcher(text).results().forEach(m -> bounds.add(m.end()));
+        if (bounds.getLast() < text.length()) bounds.add(text.length());
+        double best = 0;
+        int from = 0, to = 0;
+        for (int i = 0; i < bounds.size() - 1; i++) {
+            for (int j = i + 1; j < bounds.size() && j <= i + MAX_SENTENCES; j++) {
+                double score = similarity(wanted, tokens(text.substring(bounds.get(i), bounds.get(j))));
+                if (score > best) {
+                    best = score;
+                    from = bounds.get(i);
+                    to = bounds.get(j);
+                }
+            }
+        }
+        return best < SIMILAR ? Optional.empty() : Optional.of(passage(from, to));
+    }
+
+    /** With the punctuation around it. */
+    private Passage passage(int start, int end) {
+        while (start > 0 && "\"“‘'([".indexOf(text.charAt(start - 1)) >= 0) start--;
+        while (end < text.length() && ".,!?…\"”’')]".indexOf(text.charAt(end)) >= 0) end++;
+        int mark = Arrays.binarySearch(offsets, start);
+        String label = labels[mark >= 0 ? mark : -mark - 2];
+        return new Passage(text.substring(start, end).strip(), label.isEmpty() ? null : label);
+    }
+
+    /** 1 for the same words, 0 for none in common. */
+    private static double similarity(List<String> wanted, List<Token> found) {
+        Map<String, Integer> counts = new HashMap<>();
+        wanted.forEach(w -> counts.merge(w, 1, Integer::sum));
+        int shared = 0;
+        for (Token t : found) if (counts.merge(t.word(), -1, Integer::sum) >= 0) shared++;
+        return 2.0 * shared / (wanted.size() + found.size());
+    }
+
+    private static List<Token> tokens(String text) {
+        return WORD.matcher(text).results()
+                .map(m -> new Token(m.group().toLowerCase(Locale.ROOT), m.start(), m.end())).toList();
+    }
+}

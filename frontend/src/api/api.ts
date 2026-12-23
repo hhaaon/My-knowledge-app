@@ -51,6 +51,39 @@ export type InboxItem = {
   locator: string | null
   principle: { title: string; statement: string } | null
 }
+/** A book or other file the app looks through. read counts sections, whether or not that worked. */
+export type DocumentSummary = {
+  id: number
+  title: string
+  author: string | null
+  type: SourceType
+  status: 'READING' | 'DONE'
+  sections: number
+  read: number
+  failed: number
+  ideas: number
+  kept: number
+  createdAt: string
+}
+export type DocumentIdea = {
+  id: number
+  title: string
+  statement: string
+  /** The document's own words. */
+  passage: string
+  locator: string | null
+  /** Its place among the main ideas. */
+  main: number | null
+  /** The earlier idea that says the same. */
+  sameAs: number | null
+  kept: boolean
+}
+export type DocumentDetail = {
+  document: DocumentSummary
+  ideas: DocumentIdea[]
+  problem: string | null
+  minutesLeft: number | null
+}
 export type PrincipleInput = { title: string; statement: string; category: string; tags: string[] }
 /** The version is part of the picture's address and changes with every new one. */
 export type Pictures = {
@@ -90,8 +123,9 @@ export async function api<T = void>(method: string, path: string, body?: unknown
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
+      headers: body === undefined ? undefined
+        : { 'Content-Type': body instanceof File ? 'application/x-document' : 'application/json' },
+      body: body === undefined || body instanceof File ? body : JSON.stringify(body),
       // A sleeping PC never answers, so do not wait forever.
       signal: AbortSignal.timeout(timeout),
     })

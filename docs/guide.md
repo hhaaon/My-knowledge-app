@@ -6,6 +6,7 @@ How to set up the app and use each feature. For an overview, see the [README](..
 - [Run](#run)
 - [Use it on your iPhone](#use-it-on-your-iphone)
 - [Ask for advice](#ask-for-advice)
+- [Read a document](#read-a-document)
 - [Get help with the wording](#get-help-with-the-wording)
 - [Pictures](#pictures)
 - [Music](#music)
@@ -106,6 +107,18 @@ knowledge:
   advice:
     tavily-key: "your key"
 ```
+
+## Read a document
+
+Open **Inbox**, press **Read a document**, then **Choose a file**: a PDF, EPUB, Word (`.docx`), text or Markdown file of up to 300 MB. The free model on your PC reads all of it and lists the principles it finds: first up to ten main ideas, then the rest in reading order. Each comes with the passage it is based on and the page or chapter.
+
+- **Choose what to keep.** Tick ideas and press **Send to the inbox**, then file them as usual. Nothing else enters your library. Check the title and author at the top first, because they go along with each idea.
+- **Time.** On a graphics card with 6 GB, a book of 240 pages took five minutes. Long books take up to an hour. You can leave the page or close the app; it continues where it stopped. While it reads, Ask answers a little later and no new pictures are drawn by themselves.
+- **How far to trust it.** The passages are always the document's own words. The titles and explanations are the model's, so read the passage too. It is a small model: it misses some ideas and lists some weak ones.
+- **Page numbers** count the pages of the PDF, which often differ from those printed in the book.
+- **Not possible:** scanned books, whose pages are pictures, and Kindle files (`.azw3`, `.mobi`), which you can convert to EPUB with [Calibre](https://calibre-ebook.com).
+
+The file itself is not kept, and nothing leaves your PC.
 
 ## Get help with the wording
 

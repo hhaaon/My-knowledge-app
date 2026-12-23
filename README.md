@@ -16,6 +16,7 @@ It runs on your own computer, works on your iPhone over a private connection, an
 - **One idea, many voices.** Browse by category, tag, person or search, and see how different people put the same idea.
 - **Advice from your own library.** Ask a question and get an answer built on your principles, with links to the ones it used. Facts are looked up on Wikipedia when needed. Questions and answers are never stored.
 - **A map of your ideas.** See how principles connect, and let a local model suggest links you missed.
+- **Read a whole book.** Give it a PDF, EPUB, Word or text file. A local model goes through all of it and lists the principles, each with the exact passage and page, and you choose which to keep.
 - **Help with wording.** Turn a quote into a short, clear principle, with a suggested category and tags. Tuned for English and Vietnamese.
 - **Research on people.** Look up who said it on Wikipedia, with key points that are each backed by a sentence from the article.
 - **A picture for each idea**, drawn by an image model on your own graphics card.

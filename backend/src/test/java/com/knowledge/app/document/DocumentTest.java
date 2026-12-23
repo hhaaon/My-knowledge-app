@@ -1,0 +1,193 @@
+package com.knowledge.app.document;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+
+import com.jayway.jsonpath.JsonPath;
+import com.knowledge.app.model.LocalModel;
+import com.knowledge.app.model.LocalModel.ModelException;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
+
+/** With a stand-in for the model. */
+@SpringBootTest(properties = {
+        "spring.datasource.url=${KNOWLEDGE_TEST_DB_URL:jdbc:postgresql://localhost:5433/knowledge_test}",
+        "knowledge.speech.elevenlabs-key=test", "knowledge.speech.url=http://127.0.0.1:1",
+        "knowledge.model.url=http://127.0.0.1:1", "knowledge.research.wikiquote=http://127.0.0.1:1"})
+@ActiveProfiles("local")
+@AutoConfigureMockMvc
+class DocumentTest {
+    private static final String STEPS = "Small steps add up when you repeat them.";
+    private static final String REST = "Rest is part of the work, not a reward.";
+
+    @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate db;
+    @Autowired DocumentService service;
+    @Autowired JsonMapper json;
+    @MockitoBean LocalModel model;
+
+    @BeforeEach
+    void emptyTestDatabase() {
+        assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
+        db.execute("truncate document cascade");
+        db.execute("truncate inbox_item cascade");
+        // The same first letter means the same idea.
+        when(model.embed(anyList())).thenAnswer(call -> call.<List<String>>getArgument(0).stream()
+                .map(t -> t.startsWith("S") ? new float[] {1, 0} : new float[] {0, 1}).toList());
+    }
+
+    private void answers(String ideas) {
+        // doAnswer, because when() would call a model that still throws.
+        doAnswer(call -> json.readValue(ideas, call.<Class<?>>getArgument(3)))
+                .when(model).ask(contains("pick out the principles"), any(), any(), any(), anyDouble(), anyInt());
+        doAnswer(call -> json.readValue("{\"numbers\": [2, 9, 2, 1]}", call.<Class<?>>getArgument(3)))
+                .when(model).ask(contains("numbered list"), any(), any(), any(), anyDouble(), anyInt());
+    }
+
+    private static MockHttpServletRequestBuilder upload(String name, String text) {
+        return post("/api/documents").queryParam("name", name).contentType(DocumentController.FILE).content(text);
+    }
+
+    private int add(String text) throws Exception {
+        return JsonPath.read(mvc.perform(upload("Habits.txt", text)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private String detail(int id) throws Exception {
+        return mvc.perform(get("/api/documents/" + id)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    }
+
+    @Test
+    void findsIdeasAndSendsOnlyChosenOnesToTheInbox() throws Exception {
+        answers("""
+                {"principles": [
+                  {"title": "Small steps add up.", "statement": "Repeat them.", "passage": "%s"},
+                  {"title": "Steps add up", "statement": "Over time.", "passage": "%s"},
+                  {"title": "Rest while working", "statement": "It helps.", "passage": "%s"},
+                  {"title": "Never give up", "statement": "Go on.", "passage": "A sentence that is not in there at all."}]}"""
+                .formatted(STEPS, STEPS, REST));
+        int id = add(STEPS + " " + REST);
+        while (service.readNext()) { }
+
+        String detail = detail(id);
+        assertThat(JsonPath.<String>read(detail, "$.document.status")).isEqualTo("DONE");
+        assertThat(JsonPath.<Integer>read(detail, "$.document.ideas")).isEqualTo(2);
+        assertThat(JsonPath.<List<String>>read(detail, "$.ideas[*].title"))
+                .containsExactly("Small steps add up", "Steps add up", "Rest while working");
+        assertThat(JsonPath.<List<Integer>>read(detail, "$.ideas[*].main")).containsExactly(2, null, 1);
+        List<Integer> ids = JsonPath.read(detail, "$.ideas[*].id");
+        assertThat(JsonPath.<Integer>read(detail, "$.ideas[1].sameAs")).isEqualTo(ids.getFirst());
+        assertThat(db.queryForObject("select count(*) from document_section", Long.class)).isZero();
+        assertThat(db.queryForObject("select count(*) from inbox_item", Long.class)).isZero();
+
+        mvc.perform(put("/api/documents/" + id).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"title\": \"Good habits\", \"author\": \"Ann\", \"type\": \"BOOK\"}")).andExpect(status().isNoContent());
+        for (int count : new int[] {1, 0}) {
+            mvc.perform(post("/api/documents/" + id + "/inbox").contentType(MediaType.APPLICATION_JSON)
+                    .content(json.writeValueAsString(Map.of("ideas", List.of(ids.getLast()))))).andExpect(jsonPath("$.count").value(count));
+        }
+        mvc.perform(get("/api/inbox")).andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].text").value(REST)).andExpect(jsonPath("$[0].person").value("Ann"))
+                .andExpect(jsonPath("$[0].source.title").value("Good habits"))
+                .andExpect(jsonPath("$[0].principle.title").value("Rest while working"));
+
+        mvc.perform(delete("/api/documents/" + id)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/documents/" + id)).andExpect(status().isNotFound());
+        assertThat(db.queryForObject("select count(*) from inbox_item", Long.class)).isOne();
+    }
+
+    @Test
+    void waitsForTheModelButNotForAnAnswerThatMakesNoSense() throws Exception {
+        doThrow(new ModelException("Ollama is not running.", null))
+                .when(model).ask(any(), any(), any(), any(), anyDouble(), anyInt());
+        int id = add(STEPS);
+        for (Instant end = Instant.now().plus(Duration.ofSeconds(10));
+                JsonPath.read(detail(id), "$.problem") == null && Instant.now().isBefore(end); ) Thread.sleep(50);
+        assertThat(JsonPath.<String>read(detail(id), "$.problem")).isEqualTo("Ollama is not running.");
+        assertThat(JsonPath.<Integer>read(detail(id), "$.document.read")).isZero();
+
+        JacksonException nonsense = assertThrows(JacksonException.class, () -> json.readTree("{"));
+        doThrow(new ModelException("No sense.", nonsense)).when(model).ask(any(), any(), any(), any(), anyDouble(), anyInt());
+        while (service.readNext()) { }
+        assertThat(JsonPath.<Integer>read(detail(id), "$.document.failed")).isOne();
+
+        answers("{\"principles\": [{\"title\": \"Small steps\", \"statement\": \"Repeat.\", \"passage\": \"" + STEPS + "\"}]}");
+        mvc.perform(post("/api/documents/" + id + "/retry")).andExpect(status().isAccepted());
+        while (service.readNext()) { }
+        assertThat(JsonPath.<Integer>read(detail(id), "$.document.failed")).isZero();
+        assertThat(JsonPath.<Integer>read(detail(id), "$.document.ideas")).isOne();
+    }
+
+    @Test
+    void readsSectionsThatAreTriedAgainWhileItFinishes() throws Exception {
+        answers("{\"principles\": [{\"title\": \"Small steps\", \"statement\": \"Repeat.\", \"passage\": \"" + STEPS + "\"}]}");
+        JacksonException nonsense = assertThrows(JacksonException.class, () -> json.readTree("{"));
+        var retried = new AtomicBoolean();
+        doAnswer(call -> {
+            if (!retried.get()) throw new ModelException("No sense.", nonsense);
+            return json.readValue("{\"principles\": [{\"title\": \"Rest\", \"statement\": \"Sleep.\", \"passage\": \"" + REST + "\"}]}",
+                    call.<Class<?>>getArgument(3));
+        }).when(model).ask(contains("pick out the principles"), contains(REST), any(), any(), anyDouble(), anyInt());
+        when(model.embed(anyList())).thenAnswer(call -> {
+            if (!retried.getAndSet(true)) service.retry(db.queryForObject("select id from document", Long.class));
+            return call.<List<String>>getArgument(0).stream().map(t -> t.startsWith("S") ? new float[] {1, 0} : new float[] {0, 1}).toList();
+        });
+        int id = add(STEPS + " Something else is said here.".repeat(300) + " " + REST);
+        while (service.readNext()) { }
+
+        String detail = detail(id);
+        assertThat(JsonPath.<Integer>read(detail, "$.document.sections")).isEqualTo(2);
+        assertThat(JsonPath.<Integer>read(detail, "$.document.read")).isEqualTo(2);
+        assertThat(JsonPath.<Integer>read(detail, "$.document.failed")).isZero();
+        assertThat(JsonPath.<String>read(detail, "$.document.status")).isEqualTo("DONE");
+        assertThat(JsonPath.<List<String>>read(detail, "$.ideas[*].title")).containsExactly("Small steps", "Rest");
+    }
+
+    @Test
+    void showsTheIdeasEvenIfTheyCannotBeRanked() throws Exception {
+        answers("{\"principles\": [{\"title\": \"Small steps\", \"statement\": \"Repeat.\", \"passage\": \"" + STEPS + "\"}]}");
+        when(model.embed(anyList())).thenThrow(new IllegalStateException("Unexpected"));
+        int id = add(STEPS);
+        while (service.readNext()) { }
+        assertThat(JsonPath.<String>read(detail(id), "$.document.status")).isEqualTo("DONE");
+        assertThat(JsonPath.<Integer>read(detail(id), "$.document.ideas")).isOne();
+    }
+
+    @Test
+    void refusesOtherFilesAndFormsFromOtherWebsites() throws Exception {
+        mvc.perform(upload("book.azw3", "x")).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.detail", containsString("EPUB")));
+        // All that a website can send without asking first, which includes no type at all.
+        var untyped = post("/api/documents").queryParam("name", "a.txt").content(STEPS);
+        mvc.perform(untyped).andExpect(status().isUnsupportedMediaType());
+        for (String type : List.of("text/plain", "multipart/form-data", "application/x-www-form-urlencoded", "application/octet-stream")) {
+            mvc.perform(post("/api/documents").queryParam("name", "a.txt").contentType(type).content(STEPS))
+                    .andExpect(status().isUnsupportedMediaType());
+        }
+        assertThat(db.queryForObject("select count(*) from document", Long.class)).isZero();
+    }
+}

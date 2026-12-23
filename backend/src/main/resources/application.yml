@@ -24,6 +24,10 @@ spring:
       cache:
         cachecontrol:
           no-cache: true   # check for a newer version on every load
+logging:
+  level:
+    org.apache.pdfbox: error   # it reports every small flaw in a file
+    org.apache.fontbox: error
 knowledge:
   allowed-host: ${KNOWLEDGE_ALLOWED_HOST:}   # set by start.ps1 to the Tailscale name of this PC
   # Web addresses of other apps whose pages may add ideas to the inbox, separated by commas, such as

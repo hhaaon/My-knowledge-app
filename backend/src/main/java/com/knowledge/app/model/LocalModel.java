@@ -28,7 +28,7 @@ import tools.jackson.databind.json.JsonMapper;
 public class LocalModel {
     /** The message is meant for the user and starts in lower case, to follow a colon. */
     public static class ModelException extends RuntimeException {
-        ModelException(String message, Throwable cause) {
+        public ModelException(String message, Throwable cause) {
             super(message, cause);
         }
     }

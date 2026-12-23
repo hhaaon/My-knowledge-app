@@ -13,7 +13,10 @@ export function InboxPage() {
     api('PUT', `/inbox/${v.id}/status`, { status: v.status }))
   return (
     <>
-      <h1>Inbox</h1>
+      <div className="heading">
+        <h1>Inbox</h1>
+        <Link className="button" to="/documents">Read a document</Link>
+      </div>
       <div className="chips" role="group" aria-label="Inbox status">
         {TABS.map(([value, label]) => (
           <button key={value} className="chip" aria-pressed={value === status} onClick={() => setStatus(value)}>{label}</button>

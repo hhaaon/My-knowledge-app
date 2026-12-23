@@ -1,0 +1,284 @@
+package com.knowledge.app.document;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
+
+import com.knowledge.app.common.NotFoundException;
+import com.knowledge.app.common.Text;
+import com.knowledge.app.document.DocumentReader.Content;
+import com.knowledge.app.document.DocumentReader.UnreadableException;
+import com.knowledge.app.document.IdeaFinder.Found;
+import com.knowledge.app.document.IdeaFinder.Ranking;
+import com.knowledge.app.model.LocalModel.ModelException;
+import com.knowledge.app.source.SourceType;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.simple.JdbcClient;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.JacksonException;
+
+/**
+ * Looks through documents for principles, one section at a time in the background. What is still to be read is kept in
+ * the database, so closing the app loses nothing. Found ideas stay with the document until the user keeps them.
+ */
+@Service
+class DocumentService {
+    /** @param read sections finished, whether or not that worked */
+    record Overview(long id, String title, String author, SourceType type, String status, int sections, int read,
+                    int failed, int ideas, int kept, Instant createdAt) {}
+    /** @param main its place among the main ideas, or null
+     *  @param sameAs the earlier idea that says the same, or null */
+    record Idea(long id, String title, String statement, String passage, String locator, Integer main, Long sameAs,
+                boolean kept) {}
+    /** @param problem why reading is paused, or null
+     *  @param minutesLeft null until it is known */
+    record Detail(Overview document, List<Idea> ideas, String problem, Integer minutesLeft) {}
+    private record Waiting(long documentId, int number, String text, int[] offsets, String[] labels) {}
+    private record Wording(long id, String text) {}
+
+    static final long MAX_FILE = 300_000_000;
+    private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
+    private static final Duration PAUSE = Duration.ofMinutes(1);
+    private static final String OVERVIEW = """
+            select d.id, d.title, d.author, d.type, d.status, d.sections, d.created_at,
+                   d.sections - (select count(*) from document_section s where s.document_id = d.id and not s.failed) as read,
+                   (select count(*) from document_section s where s.document_id = d.id and s.failed) as failed,
+                   (select count(*) from document_idea i where i.document_id = d.id and i.same_as is null) as ideas,
+                   (select count(*) from document_idea i where i.document_id = d.id and i.kept) as kept
+            from document d""";
+
+    private final JdbcClient db;
+    private final IdeaFinder finder;
+    private final TransactionTemplate transaction;
+    private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
+            Thread.ofPlatform().daemon().name("documents").factory());
+    private volatile String problem;
+    /** Average of the sections read lately; 0 before the first. */
+    private volatile double secondsPerSection;
+
+    DocumentService(JdbcClient db, IdeaFinder finder, TransactionTemplate transaction) {
+        this.db = db;
+        this.finder = finder;
+        this.transaction = transaction;
+    }
+
+    List<Overview> list() {
+        return db.sql(OVERVIEW + " order by d.id desc").query(Overview.class).list();
+    }
+
+    Detail get(long id) {
+        Overview document = db.sql(OVERVIEW + " where d.id = :id").param("id", id).query(Overview.class).optional()
+                .orElseThrow(() -> new NotFoundException("Document", id));
+        List<Idea> ideas = db.sql("""
+                select id, title, statement, passage, locator, main_rank as main, same_as, kept
+                from document_idea where document_id = :id order by section, id""").param("id", id).query(Idea.class).list();
+        boolean reading = document.status().equals("READING");
+        // Documents are read in turn, so the earlier ones come first.
+        int before = !reading || secondsPerSection == 0 ? 0 : db.sql(
+                "select count(*) from document_section where not failed and document_id <= :id").param("id", id).query(Integer.class).single();
+        return new Detail(document, ideas, reading ? problem : null,
+                before == 0 ? null : (int) Math.ceil(before * secondsPerSection / 60));
+    }
+
+    /** Takes the text out at once, so that a file that cannot be read is reported while the user is still there. */
+    long add(InputStream file, String fileName) throws IOException {
+        Path copy = Files.createTempFile("document", null);
+        Content content;
+        try {
+            try (var out = Files.newOutputStream(copy)) {
+                byte[] buffer = new byte[64 * 1024];
+                long size = 0;
+                for (int n = file.read(buffer); n >= 0; n = file.read(buffer)) {
+                    // To the end even if it is too large, or the browser would only report a broken connection.
+                    if ((size += n) <= MAX_FILE) out.write(buffer, 0, n);
+                }
+                if (size > MAX_FILE) throw new UnreadableException("This file is larger than 300 MB.", null);
+            }
+            content = DocumentReader.read(copy, fileName);
+        } finally {
+            Files.deleteIfExists(copy);
+        }
+        List<Section> sections = Section.split(content.parts());
+        long id = transaction.execute(status -> {
+            long document = db.sql("""
+                    insert into document (title, author, type, status, sections)
+                    values (:title, :author, 'BOOK', 'READING', :sections) returning id""")
+                    .param("title", content.title()).param("author", content.author()).param("sections", sections.size())
+                    .query(Long.class).single();
+            for (int i = 0; i < sections.size(); i++) {
+                Section s = sections.get(i);
+                db.sql("""
+                        insert into document_section (document_id, number, text, offsets, labels)
+                        values (:document, :number, :text, :offsets, :labels)""")
+                        .param("document", document).param("number", i + 1).param("text", s.text())
+                        .param("offsets", s.offsets()).param("labels", s.labels()).update();
+            }
+            return document;
+        });
+        wake();
+        return id;
+    }
+
+    void describe(long id, String title, String author, SourceType type) {
+        int found = db.sql("update document set title = :title, author = :author, type = :type where id = :id")
+                .param("title", title.strip()).param("author", Text.blankToNull(author)).param("type", type.name())
+                .param("id", id).update();
+        if (found == 0) throw new NotFoundException("Document", id);
+    }
+
+    void delete(long id) {
+        db.sql("delete from document where id = :id").param("id", id).update();
+    }
+
+    /** Tries the sections again that could not be read. */
+    void retry(long id) {
+        transaction.executeWithoutResult(status -> {
+            int failed = db.sql("update document_section set failed = false where document_id = :id and failed")
+                    .param("id", id).update();
+            if (failed > 0) db.sql("update document set status = 'READING' where id = :id").param("id", id).update();
+        });
+        wake();
+    }
+
+    /** Puts ideas in the inbox, where the user files them. Doing it again changes nothing. */
+    int keep(long id, List<Long> ideas) {
+        if (ideas.isEmpty()) return 0;
+        return db.sql("""
+                with chosen as (
+                    update document_idea set kept = true where document_id = :id and id in (:ideas) and not kept returning *)
+                insert into inbox_item (text, person_name, status, created_at, locator, source_type, source_title,
+                                        principle_title, principle_statement)
+                select c.passage, d.author, 'OPEN', now(), c.locator, d.type, d.title, c.title, c.statement
+                from chosen c join document d on d.id = c.document_id
+                -- The inbox shows the newest first, so the first idea goes in last.
+                order by c.section desc, c.id desc""").param("id", id).param("ideas", ideas).update();
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    void wake() {
+        worker.execute(this::work);
+    }
+
+    private void work() {
+        try {
+            boolean more = true;
+            while (more && !Thread.currentThread().isInterrupted()) {
+                more = readNext();
+                problem = null;
+            }
+        } catch (RuntimeException e) {
+            // Usually Ollama is only not running. Nothing is lost, so try again later.
+            if (!(e instanceof ModelException)) log.error("Reading a document failed", e);
+            problem = e instanceof ModelException ? e.getMessage() : "something went wrong. The app's window shows the details.";
+            worker.schedule(this::work, PAUSE.toSeconds(), TimeUnit.SECONDS);
+        }
+    }
+
+    /** Reads one section or finishes one document. Returns false if there is nothing to do. */
+    synchronized boolean readNext() {
+        Optional<Long> next = db.sql("select id from document where status = 'READING' order by id limit 1")
+                .query(Long.class).optional();
+        if (next.isEmpty()) return false;
+        db.sql("""
+                select document_id, number, text, offsets, labels from document_section
+                where document_id = :id and not failed order by number limit 1""").param("id", next.get())
+                .query((row, n) -> new Waiting(row.getLong(1), row.getInt(2), row.getString(3),
+                        ints((Integer[]) row.getArray(4).getArray()), (String[]) row.getArray(5).getArray())).optional()
+                .ifPresentOrElse(this::read, () -> finish(next.get()));
+        return true;
+    }
+
+    private void read(Waiting w) {
+        Instant start = Instant.now();
+        try {
+            save(w, finder.find(new Section(w.text(), w.offsets(), w.labels())));
+        } catch (RuntimeException e) {
+            if (worthWaiting(e)) throw e;
+            log.warn("Section {} of document {} could not be read", w.number(), w.documentId(), e);
+            db.sql("update document_section set failed = true where document_id = :id and number = :number")
+                    .param("id", w.documentId()).param("number", w.number()).update();
+            return;
+        }
+        double seconds = Duration.between(start, Instant.now()).toMillis() / 1000.0;
+        secondsPerSection = secondsPerSection == 0 ? seconds : secondsPerSection * 0.8 + seconds * 0.2;
+    }
+
+    /** The model being away is worth waiting for. Anything else, such as an answer that makes no sense, would happen again. */
+    private static boolean worthWaiting(RuntimeException e) {
+        return e instanceof ModelException && !(e.getCause() instanceof JacksonException);
+    }
+
+    private void save(Waiting w, List<Found> found) {
+        transaction.executeWithoutResult(status -> {
+            int still = db.sql("delete from document_section where document_id = :id and number = :number")
+                    .param("id", w.documentId()).param("number", w.number()).update();
+            if (still == 0) return;   // the document was deleted in the meantime
+            for (Found f : found) {
+                db.sql("""
+                        insert into document_idea (document_id, title, statement, passage, locator, section)
+                        values (:id, :title, :statement, :passage, :locator, :section)""")
+                        .param("id", w.documentId()).param("title", f.title()).param("statement", f.statement())
+                        .param("passage", f.passage().text()).param("locator", f.passage().locator())
+                        .param("section", w.number()).update();
+            }
+        });
+    }
+
+    /** Groups repeats and chooses the main ideas, now that all are known. */
+    private void finish(long id) {
+        List<Wording> ideas = db.sql("""
+                select id, title || '. ' || statement as text from document_idea where document_id = :id order by section, id""")
+                .param("id", id).query(Wording.class).list();
+        Ranking ranking;
+        try {
+            ranking = finder.rank(ideas.stream().map(Wording::text).toList());
+        } catch (RuntimeException e) {
+            if (worthWaiting(e)) throw e;
+            log.warn("No main ideas for document {}", id, e);   // the ideas are worth having without them
+            ranking = new Ranking(IntStream.range(0, ideas.size()).toArray(), List.of());
+        }
+        int[] first = ranking.first();
+        List<Integer> main = ranking.main();
+        transaction.executeWithoutResult(status -> {
+            db.sql("update document_idea set main_rank = null, same_as = null where document_id = :id").param("id", id).update();
+            for (int i = 0; i < first.length; i++) {
+                if (first[i] == i) continue;
+                db.sql("update document_idea set same_as = :first where id = :id")
+                        .param("first", ideas.get(first[i]).id()).param("id", ideas.get(i).id()).update();
+            }
+            for (int rank = 0; rank < main.size(); rank++) {
+                db.sql("update document_idea set main_rank = :rank where id = :id")
+                        .param("rank", rank + 1).param("id", ideas.get(main.get(rank)).id()).update();
+            }
+            // Not if the user asked in the meantime to try failed sections again.
+            db.sql("""
+                    update document set status = 'DONE' where id = :id
+                      and not exists (select from document_section where document_id = :id and not failed)""")
+                    .param("id", id).update();
+        });
+    }
+
+    private static int[] ints(Integer[] values) {
+        return Arrays.stream(values).mapToInt(i -> i).toArray();
+    }
+
+    @PreDestroy
+    void stop() {
+        worker.shutdownNow();
+    }
+}
