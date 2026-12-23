@@ -132,10 +132,7 @@ public class Accounts {
     /** Logs out all other devices. */
     @Transactional
     public void changePassword(long id, String present, String next, String key) {
-        String stored = db.sql("select password from account where id = :id").param("id", id).query(String.class).single();
-        if (!passwords.matches(normal(present), stored)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The present password is wrong");
-        }
+        check(id, present, "The present password is wrong");
         db.sql("update account set password = :password where id = :id").param("password", hashPassword(next)).param("id", id).update();
         db.sql("delete from account_key where account_id = :id and kind = 'LOGIN' and hash <> :hash")
                 .param("id", id).param("hash", hash(key)).update();
@@ -159,6 +156,18 @@ public class Accounts {
                 select a.id, a.name, a.owner, a.created_at,
                        (select max(used_at) from account_key k where k.account_id = a.id and k.kind = 'LOGIN') as seen
                 from account a order by a.id""").query(Member.class).list();
+    }
+
+    /** For somebody who wants to leave. The password shows that it is not just anyone who picked up their phone. */
+    @Transactional
+    public void leave(long id, String password) {
+        check(id, password, "The password is wrong");
+        remove(id);
+    }
+
+    private void check(long id, String password, String wrong) {
+        String stored = db.sql("select password from account where id = :id").param("id", id).query(String.class).single();
+        if (!passwords.matches(normal(password), stored)) throw new ResponseStatusException(HttpStatus.FORBIDDEN, wrong);
     }
 
     /** With everything they stored. */

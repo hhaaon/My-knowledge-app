@@ -5,6 +5,7 @@ import java.util.List;
 import com.knowledge.app.account.Accounts.AppKey;
 import com.knowledge.app.account.Accounts.Member;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
@@ -17,6 +18,7 @@ import org.springframework.web.server.ResponseStatusException;
 @RestController
 class AccountController {
     record PasswordInput(@NotNull String present, @NotNull @Size(min = 8, max = 200, message = SessionController.SHORT) String next) {}
+    record LeaveInput(@NotNull @Size(max = 200) String password) {}
     record KeyInput(@NotBlank @Size(max = 60) String name) {}
     /** @param key shown this once */
     record NewKey(String key) {}
@@ -34,6 +36,17 @@ class AccountController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void changePassword(@Valid @RequestBody PasswordInput input, HttpServletRequest request) {
         accounts.changePassword(CurrentAccount.get().id(), input.present(), input.next(), AccountFilter.key(request));
+    }
+
+    /** Deletes one's own account and library. */
+    @DeleteMapping("/api/account")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void leave(@Valid @RequestBody LeaveInput input, HttpServletRequest request, HttpServletResponse response) {
+        if (CurrentAccount.isOwner()) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The owner's account cannot be deleted, because the app belongs to it");
+        }
+        accounts.leave(CurrentAccount.get().id(), input.password());
+        AccountFilter.keep(request, response, null);
     }
 
     @GetMapping("/api/account/keys")

@@ -299,6 +299,33 @@ class AccountTest {
     }
 
     @Test
+    void peopleDeleteTheirOwnAccount() throws Exception {
+        Cookie ann = invite("Ann");
+        Cookie ben = invite("Ben");
+        Cookie phone = cookie(send(post("/api/session"), "{\"name\": \"Ann\", \"password\": \"password of Ann\"}"));
+        send(post("/api/inbox").cookie(ann), "{\"text\": \"Of Ann\"}").andExpect(status().isCreated());
+        send(post("/api/inbox").cookie(ben), "{\"text\": \"Of Ben\"}").andExpect(status().isCreated());
+
+        send(delete("/api/account").cookie(ann), "{\"password\": \"password of Ben\"}").andExpect(status().isForbidden());
+        send(delete("/api/account").cookie(ann), "{}").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/inbox").cookie(ann)).andExpect(jsonPath("$.length()").value(1));
+
+        assertThat(cookie(send(delete("/api/account").cookie(ann), "{\"password\": \"password of Ann\"}")
+                .andExpect(status().isNoContent())).getMaxAge()).isZero();
+        mvc.perform(get("/api/inbox").cookie(ann)).andExpect(status().isUnauthorized());
+        mvc.perform(get("/api/inbox").cookie(phone)).andExpect(status().isUnauthorized());
+        send(post("/api/session"), "{\"name\": \"Ann\", \"password\": \"password of Ann\"}").andExpect(status().isForbidden());
+        db.queryForList("select set_config('app.all_accounts', 'on', false)");
+        try {
+            assertThat(db.queryForList("select text from inbox_item", String.class)).containsExactly("Of Ben");
+        } finally {
+            db.queryForList("select set_config('app.all_accounts', '', false)");
+        }
+        // The app would have no owner left.
+        send(delete("/api/account"), "{\"password\": \"x\"}").andExpect(status().isConflict());
+    }
+
+    @Test
     void aPageOpenedForOneAccountCannotSaveIntoAnother() throws Exception {
         Cookie ann = invite("Ann");
         send(post("/api/inbox").cookie(ann).header("X-Account", "1"), "{\"text\": \"x\"}").andExpect(status().isUnauthorized());

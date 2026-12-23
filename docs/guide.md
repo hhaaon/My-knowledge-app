@@ -68,6 +68,8 @@ The first time you open the app on the PC, choose a name and a password. You are
 
 Your account is at the bottom of the left panel; on the iPhone it is the person at the top of the Library. There you can change your password, connect other apps, log out, and invite other people.
 
+**Leaving?** People you invited can delete their account and whole library themselves, at the bottom of the same page. Your own account, the owner's, cannot be deleted in the app.
+
 **Forgot your password?** Close the app, open PowerShell in the project folder and run `.\start.cmd -ResetPassword`. The window shows a link to choose a new one. Nothing in the library is lost.
 
 ## Use it on your iPhone
@@ -147,7 +149,7 @@ Good to know:
 - **The models take turns.** They answer one request at a time, so several people at once have to wait. Documents of different people are read in turn, one section each.
 - **Your keys stay yours.** ElevenLabs and Tavily are used only for you. The others hear the browser's voice, and their facts come from Wikipedia.
 - **Forgotten passwords.** Press **New password link** next to their name and send them the link.
-- **Remove** deletes a person's account and whole library for good. If you shared the PC with them in Tailscale, stop that too.
+- **Remove** deletes a person's account and whole library for good. They can also do it themselves. Backups you made earlier still hold their data, so delete those too if they ask. If you shared the PC with them in Tailscale, stop that too.
 
 ## Keep every idea once
 

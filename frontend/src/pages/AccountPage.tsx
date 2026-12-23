@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { api, get, useChange } from '../api/api'
-import { account, forget } from '../api/account'
+import { account, forget, forgetAll } from '../api/account'
 import { useOutbox } from '../api/outbox'
 import { ask } from '../components/ask'
 import { ErrorNote } from '../components/ErrorNote'
@@ -35,6 +35,7 @@ export function AccountPage() {
       {me.owner && <People />}
       <Password />
       <Apps />
+      {!me.owner && <Leave />}
     </>
   )
 }
@@ -99,6 +100,33 @@ function Password() {
           <button disabled={save.isPending}>Change password</button>
           {save.isSuccess && <span role="status">Changed. Your other devices have to log in again.</span>}
         </div>
+      </form>
+    </section>
+  )
+}
+
+function Leave() {
+  const [password, setPassword] = useState('')
+  const leave = useMutation({
+    mutationFn: async () => {
+      if (!await ask({
+        title: 'Delete your account for good?', action: 'Delete everything', danger: true,
+        text: 'Your principles, quotes, pictures, documents and inbox are deleted, and nobody can bring them back in the app.',
+      })) return
+      await api('DELETE', '/account', { password })
+      forgetAll()
+      location.replace('/')
+    },
+  })
+  return (
+    <section>
+      <h2>Delete account</h2>
+      <p>Deletes your account and your whole library. Other people's libraries are not affected. Backups that the owner of the PC made may still hold a copy.</p>
+      <form onSubmit={(e) => { e.preventDefault(); leave.mutate() }}>
+        <input hidden readOnly autoComplete="username" value={account()?.name} />
+        <label>Your password<input required type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <ErrorNote error={leave.error} />
+        <button className="danger" disabled={leave.isPending}>Delete my account</button>
       </form>
     </section>
   )

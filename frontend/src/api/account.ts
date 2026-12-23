@@ -26,6 +26,12 @@ export function remember(next: Account) {
   if (old || (before && before.id !== next.id)) location.reload()
 }
 
+/** After the account was deleted: also the ideas that were still waiting on this device. */
+export function forgetAll() {
+  localStorage.removeItem(outboxKey())
+  forget()
+}
+
 export function forget() {
   current = null
   localStorage.removeItem(KEY)
