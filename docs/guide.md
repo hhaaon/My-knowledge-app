@@ -1,0 +1,154 @@
+# User guide
+
+How to set up the app and use each feature. For an overview, see the [README](../README.md).
+
+- [One-time setup](#one-time-setup)
+- [Run](#run)
+- [Use it on your iPhone](#use-it-on-your-iphone)
+- [Get help with the wording](#get-help-with-the-wording)
+- [Pictures](#pictures)
+- [Music](#music)
+- [Quote of the day](#quote-of-the-day)
+- [Connect principles](#connect-principles)
+- [Listen](#listen)
+- [Research people](#research-people)
+- [Back up](#back-up)
+
+## One-time setup
+
+You need JDK 21, Node 22.12 or later, and PostgreSQL 18. These steps assume PostgreSQL is on port **5433**. Run the commands in PowerShell from the project folder.
+
+1. Create the database role and two databases. The first command asks you to choose a password for the new `knowledge` role (twice), then asks for your existing `postgres` password. The other two ask only for the `postgres` password.
+
+   ```powershell
+   $pg = "C:\Program Files\PostgreSQL\18\bin"
+   & "$pg\createuser.exe" -h localhost -p 5433 -U postgres --pwprompt knowledge
+   & "$pg\createdb.exe" -h localhost -p 5433 -U postgres -O knowledge knowledge
+   & "$pg\createdb.exe" -h localhost -p 5433 -U postgres -O knowledge knowledge_test
+   ```
+
+2. Copy the settings file, then replace `change-me` with the `knowledge` password. Git ignores the copy.
+
+   ```powershell
+   Copy-Item backend\application-local.example.yml backend\application-local.yml
+   notepad backend\application-local.yml
+   ```
+
+3. Install the frontend packages.
+
+   ```powershell
+   cd frontend; npm install; cd ..
+   ```
+
+## Run
+
+Double-click `start.cmd`, wait for the backend to start, then open **http://localhost:8080**. Press Ctrl+C in its window to stop.
+
+The window must stay open. It keeps the PC from going to sleep on its own while the app runs, but closing the laptop lid or choosing Sleep still makes the app unreachable.
+
+## Use it on your iPhone
+
+The iPhone and the PC use the same database on the PC, so there is nothing to synchronize. Tailscale gives the iPhone a private, encrypted connection to the PC from anywhere. Only devices signed in to your Tailscale account can reach the app, so protect that account with two-step verification: the app itself has no login.
+
+**Once, on the PC**
+
+1. Install Tailscale and sign in: `winget install Tailscale.Tailscale`
+2. In the Tailscale admin console, under Machines, give the PC a neutral name. The secure address needs a certificate, and certificate names are listed publicly. Your notes are not.
+3. In a new PowerShell window, run `tailscale serve --bg 8080`. If it shows a link, open it, allow HTTPS, and run the command again. The setting survives restarts. **Do not use `tailscale funnel`**, which would put the app on the public internet.
+4. Close the app if it is running, then start it with `start.cmd`. It prints the iPhone address, such as `https://my-pc.example.ts.net`.
+
+**Once, on the iPhone**
+
+1. Install Tailscale from the App Store, sign in to the same account, and connect.
+2. Open the iPhone address in Safari, tap Share, then **Add to Home Screen**.
+3. Open the app from its new icon once while connected, so it can store what it needs to open offline.
+
+**Without a connection**, the app still opens and keeps new ideas on the iPhone. They are sent when you next open it and the PC can be reached. Do not delete the icon while ideas are waiting: they would be lost. Browsing and filing need the connection.
+
+### Share from YouTube, X or Safari
+
+In the Shortcuts app, create a shortcut named *Save to Knowledge*:
+
+1. In its details, turn on **Show in Share Sheet** and accept URLs and Text.
+2. Add **Get URLs from Input**, using the Shortcut Input.
+3. Add **Get Item from List**: First Item.
+4. Add **Ask for Input**: Text, with the question "What is the idea?".
+5. Add **Get Contents of URL** with your iPhone address followed by `/api/inbox`. Set Method to POST and Request Body to JSON, and add two Text fields: `url` with the item from step 3, and `text` with the answer from step 4.
+6. Add **Get Dictionary Value**: the value for `id` in Contents of URL.
+7. Add **If** that value *has any value*: **Show Notification** "Saved". **Otherwise**: **Show Alert** "NOT saved. Is the app running on your PC?".
+
+You can leave the idea empty to save only the link. The shortcut cannot hold ideas back like the app does: if the PC cannot be reached, or the app is not running on it, nothing is saved and you need to share again later.
+
+## Get help with the wording
+
+A principle should be short and make sense without the quote, which is hard to write. When you add, file or edit one, press **Help me write it**: the app suggests up to three wordings from the quote, or one for each idea if a note holds several. Each comes with a category and tags, taken from yours where they fit; a category you do not have yet is marked as new. What you entered as category or tags yourself is kept. Choose one and change it as you like. Nothing is saved until you save it.
+
+It is free and private, because the model runs in Ollama on your PC (see *Research people* for installing it). It is a small model and can miss the point, so compare the suggestion with the quote.
+
+## Pictures
+
+Every principle can have a picture. The text model thinks of a scene that fits the idea, and an image model draws it. Both are free and run on your PC, so your notes stay there.
+
+1. Double-click `setup-pictures.cmd` once. It downloads about 5.3 GB to `.knowledge-app\pictures` in your user folder.
+2. While the app runs and nobody is using the text model, it draws the principles that have no picture yet, newest first. Ollama must be running.
+
+On the page of a principle you can **draw another picture** or **remove** it; a removed one is not drawn again by itself. To draw only when you ask, set `knowledge.pictures.automatic` to `false` in `application.yml`. If drawing fails, the reason is in `last-run.log` in the same folder.
+
+## Music
+
+**Music** plays calm piano pieces by Bach, quietly and one after another. Its button is at the bottom of the left panel; on the iPhone it is the note at the top of the Library. It is off until you turn it on, and pauses while something is read aloud. If you leave it on, it continues at your first click the next time you open the app. On the PC you can set the volume and skip a piece; on the iPhone use its volume buttons and lock screen.
+
+The recordings are by Kimiko Ishizaka, who gave them to the public domain (CC0), and the sources are in `frontend/public/music/README.txt`.
+
+## Quote of the day
+
+The Library opens with one quote you saved. It is the same on the PC and the iPhone all day, and none returns until all have had a turn.
+
+**Discover a new one** shows a quote from [Wikiquote](https://en.wikiquote.org) instead, which you can save to the Inbox. While you have saved no quotes, the app shows it by itself. Volunteers choose these quotes, so some are political or tied to the news. Only today's date is sent to Wikiquote.
+
+## Connect principles
+
+**Graph** is a map of your principles. Each category has its own area, and dots grow with the number of versions. Choose a dot to see its details, the people who said it, its tags and what it is connected to. Choose the name of a category to go there, or type in **Find on the map**. **People** and **Tags** add everyone or every tag to the map. Drag to move, and scroll or pinch to zoom.
+
+There are two ways to connect principles:
+
+- **Yourself:** choose one, press **Connect**, then choose the other. You can add a reason. The same is possible on a principle's page, under **Connected principles**.
+- **With suggestions:** choose one and press **Find connections**. The free model on your PC reads your other ideas and proposes the ones that may belong together, with a reason. Dotted lines show them on the map. Nothing is saved until you press **Connect…**, where you can change the reason first. It is a small model, so expect some proposals to miss. In a library of more than about 60 principles, each try reads a different random part, so **Look again** can find more.
+
+## Listen
+
+Press **Listen** on a principle to hear it, followed by everyone's wording. Each quote and each person's profile has its own Listen button.
+
+Without any setup, the browser's own voice reads, for free. For a more natural voice, add an [ElevenLabs](https://elevenlabs.io) key to `backend\application-local.yml` and restart the app:
+
+```yaml
+knowledge:
+  speech:
+    elevenlabs-key: "your key"
+```
+
+- **Cost.** The chosen model uses about one credit for two characters. Every recording is kept in `.knowledge-app\recordings` in your user folder, so listening again is free. Texts over 3,000 characters, and everything once your credits run out, are read by the browser's voice.
+- **Privacy.** The text you listen to is sent to ElevenLabs. Without a key, the app sends it nowhere, although some browsers use an online voice of their own.
+- **Another voice.** Change `knowledge.speech.voice` in `application.yml` to another ElevenLabs voice ID.
+
+## Research people
+
+On a person's page, press **Research this person** and choose the right one from the Wikipedia articles found. The app then shows Wikipedia's introduction, checks whether your saved quotes appear on Wikiquote, and picks out up to four key points. If nobody fits, it offers a web search link.
+
+It is free and needs no account. The key points come from a small AI model that [Ollama](https://ollama.com) runs on your PC, so Ollama must be running with the model installed:
+
+```powershell
+ollama pull qwen3.5:4b-q4_K_M
+```
+
+Without Ollama you still get everything except the key points. Each point is shown with the sentence it is based on, and the app drops any point whose sentence is not in the article. The model can still word a point badly, so read the sentence too.
+
+**Privacy.** Only the person's name and the article you choose are sent to Wikipedia and Wikiquote. Your quotes and notes stay on your PC.
+
+## Back up
+
+```powershell
+& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -h localhost -p 5433 -U knowledge -Fc -f knowledge.dump knowledge
+```
+
+Keep the file outside this folder, because it contains all your notes.

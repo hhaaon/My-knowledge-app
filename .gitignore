@@ -1,0 +1,5 @@
+# Holds the database password
+application-local.yml
+.idea/
+.vscode/
+*.log

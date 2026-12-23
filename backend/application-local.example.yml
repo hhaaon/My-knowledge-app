@@ -1,0 +1,11 @@
+# Copy to application-local.yml (ignored by Git) and enter the password
+# you chose for the "knowledge" database role.
+# Never put a URL here: tests read this file too, and they must
+# never be pointed at the real database.
+spring:
+  datasource:
+    password: change-me
+# Optional, for a more natural voice when reading aloud:
+# knowledge:
+#   speech:
+#     elevenlabs-key: "your key"

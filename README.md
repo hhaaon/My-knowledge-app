@@ -1,0 +1,107 @@
+# Knowledge
+
+[![Tests](https://github.com/hhaaon/My-knowledge-app/actions/workflows/tests.yml/badge.svg)](https://github.com/hhaaon/My-knowledge-app/actions/workflows/tests.yml)
+
+A personal library that stores each idea **once**, with everyone's way of saying it underneath.
+
+The same idea turns up in books, videos and podcasts, worded differently each time. In most note apps that becomes ten separate notes. Here it becomes one *principle* that grows richer with every new quote and source.
+
+![The library, with a quote of the day and principles grouped by category](docs/images/library.png)
+
+It runs on your own computer, works on your iPhone over a private connection, and uses AI models that run locally. No account or subscription is needed.
+
+## Features
+
+- **Quick capture.** Save a thought in seconds and sort it later. On the iPhone this also works offline.
+- **One idea, many voices.** Browse by category, tag, person or search, and see how different people put the same idea.
+- **A map of your ideas.** See how principles connect, and let a local model suggest links you missed.
+- **Help with wording.** Turn a quote into a short, clear principle, with a suggested category and tags. Tuned for English and Vietnamese.
+- **Research on people.** Look up who said it on Wikipedia, with key points that are each backed by a sentence from the article.
+- **A picture for each idea**, drawn by an image model on your own graphics card.
+- **Extras.** A quote of the day, reading aloud, and calm piano music.
+
+The app suggests and you decide: AI suggestions are never saved to your ideas or connections without your approval.
+
+![A principle on the map, with suggested connections shown as dotted lines](docs/images/map.png)
+
+<p align="center">
+  <img src="docs/images/phone-library.png" width="280" alt="The library on an iPhone-sized screen">
+  &nbsp;&nbsp;
+  <img src="docs/images/phone-map.png" width="280" alt="The map in dark mode on an iPhone-sized screen">
+</p>
+
+<sub>Screenshots show invented sample data.</sub>
+
+## How it works
+
+```mermaid
+flowchart LR
+    PC[Browser on the PC] --> API
+    Phone[iPhone app] -->|Tailscale, private HTTPS| API
+    API[Spring Boot API] --> DB[(PostgreSQL)]
+    API --> LLM[Ollama<br>text model]
+    API --> IMG[stable-diffusion.cpp<br>image model]
+    API --> Wiki[Wikipedia and Wikiquote]
+```
+
+| Part | Built with |
+|---|---|
+| Backend | Java 21, Spring Boot 4, PostgreSQL 18, Flyway |
+| Frontend | React 19, TypeScript, Vite, TanStack Query, D3 |
+| AI | Qwen3.5 4B in Ollama, FLUX.2 klein 4B in stable-diffusion.cpp |
+
+Some decisions behind it:
+
+- **Small models get small jobs.** Suggesting connections takes two requests, one to propose and one to judge, because a 4B model pads its first list with far-fetched links.
+- **AI claims are checked in code.** A key point about a person is dropped if the sentence it cites is not in the article.
+- **Nothing captured gets lost.** Ideas are stored on the device first and removed only once the server confirms. Sending one twice is harmless.
+- **AI is optional.** Without the models, capturing, filing, browsing and connecting ideas by hand still work.
+
+## Getting started
+
+The start and setup scripts are for Windows. You need JDK 21, Node 22.12 or later, and PostgreSQL 18. [Ollama](https://ollama.com) is needed only for the AI features.
+
+1. Follow the [one-time setup](docs/guide.md#one-time-setup) to create the database and enter its password.
+2. For the AI features, run `ollama pull qwen3.5:4b-q4_K_M`.
+3. Double-click `start.cmd` and open http://localhost:8080.
+
+The [user guide](docs/guide.md) covers the iPhone, pictures, voices and backups.
+
+> [!WARNING]
+> The app has no login. It only listens on your own computer, so do not expose it to the internet.
+
+## Development
+
+Run the two parts in separate terminals, then open http://localhost:5173:
+
+```powershell
+cd backend; .\mvnw.cmd spring-boot:run "-Dspring-boot.run.profiles=local"
+```
+
+```powershell
+cd frontend; npm run dev
+```
+
+Run the checks:
+
+```powershell
+cd backend; .\mvnw.cmd verify      # needs the knowledge_test database, which it empties
+cd frontend; npm run build; npm run lint
+```
+
+| Folder | Contents |
+|---|---|
+| `backend/` | REST API, organized by feature, and the database migrations |
+| `frontend/` | The web app, which can be installed on the iPhone |
+| `docs/` | User guide and [third-party licences](docs/third-party.md) |
+
+## Status
+
+In development. Next:
+
+- [ ] Suggest matching principles by meaning, and merge duplicates
+- [ ] Import notes from Obsidian
+
+## Licence
+
+Copyright © 2026 hhaaon. All rights reserved. You are welcome to read the code; please ask before using it. Third-party components keep [their own licences](docs/third-party.md).

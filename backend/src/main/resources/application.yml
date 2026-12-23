@@ -1,0 +1,42 @@
+server:
+  address: 127.0.0.1   # no login, so never listen on the network
+  port: 8080
+spring:
+  application:
+    name: knowledge
+  datasource:
+    url: ${KNOWLEDGE_DB_URL:jdbc:postgresql://localhost:5433/knowledge}
+    username: knowledge
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+    properties:
+      hibernate.default_batch_fetch_size: 100
+  web:
+    resources:
+      static-locations: file:../frontend/dist/   # the built frontend
+      cache:
+        cachecontrol:
+          no-cache: true   # check for a newer version on every load
+  mvc:
+    problemdetails:
+      enabled: true
+knowledge:
+  allowed-host: ${KNOWLEDGE_ALLOWED_HOST:}   # set by start.ps1 to the Tailscale name of this PC
+  speech:   # reading aloud; without a key the browser's own free voice is used
+    elevenlabs-key: ${ELEVENLABS_API_KEY:}   # optional and private: set it in application-local.yml
+    url: https://api.elevenlabs.io
+    voice: JBFqnCBsd6RMkjVDRZzb   # George, a warm storyteller
+    model: eleven_v4_turbo   # half the price of eleven_v4; also reads Vietnamese
+    recordings: ${user.home}/.knowledge-app/recordings   # each text is paid for once
+  model:   # free, runs on this PC in Ollama
+    url: http://127.0.0.1:11434
+    name: qwen3.5:4b-q4_K_M
+  pictures:   # drawn on this PC; set up once with setup-pictures.cmd
+    folder: ${user.home}/.knowledge-app/pictures
+    automatic: true   # draw every principle without a picture while the app is idle
+  research:   # free services only
+    wikipedia: https://en.wikipedia.org/w/api.php
+    wikiquote: https://en.wikiquote.org/w/api.php
+    user-agent: personal-library/0.1   # before distributing the app, add its name and a contact address, as Wikimedia asks
