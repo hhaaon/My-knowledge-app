@@ -53,7 +53,7 @@ class WikipediaResearcherTest {
         server.start();
         String url = "http://127.0.0.1:" + server.getAddress().getPort();
         researcher = new WikipediaResearcher(url + "/wikipedia", url + "/wikiquote", "test/1",
-                new KeyPoints(new LocalModel(url, "test-model", JSON)));
+                new KeyPoints(new LocalModel(url, "test-model", "test-embedding", JSON)));
     }
 
     @AfterEach

@@ -5,6 +5,7 @@ import { Capture } from './components/Capture'
 import { DialogHost } from './components/dialog'
 import { Icon } from './components/look'
 import { MusicButton, NowPlaying } from './components/Music'
+import { AskPage } from './pages/AskPage'
 import { FileItemPage } from './pages/FileItemPage'
 import { GraphPage } from './pages/GraphPage'
 import { InboxPage } from './pages/InboxPage'
@@ -23,6 +24,7 @@ export default function App() {
           <NavLink to="/" end><Icon name="library" />Library</NavLink>
           <NavLink to="/people"><Icon name="people" />People</NavLink>
           <NavLink to="/graph"><Icon name="graph" />Graph</NavLink>
+          <NavLink to="/ask"><Icon name="ask" />Ask</NavLink>
           <NavLink to="/inbox">
             <Icon name="inbox" />Inbox {!!open.data?.length && <span className="badge">{open.data.length}</span>}
           </NavLink>
@@ -38,6 +40,7 @@ export default function App() {
           <Route path="/people" element={<PeoplePage />} />
           <Route path="/people/:id" element={<PersonPage />} />
           <Route path="/graph" element={<GraphPage />} />
+          <Route path="/ask" element={<AskPage />} />
           <Route path="/inbox" element={<InboxPage />} />
           <Route path="/inbox/:id" element={<FileItemPage />} />
           <Route path="*" element={<p>Page not found.</p>} />

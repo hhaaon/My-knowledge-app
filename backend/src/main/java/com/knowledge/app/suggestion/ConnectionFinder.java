@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.IntStream;
 
+import com.knowledge.app.model.Language;
 import com.knowledge.app.model.LocalModel;
 import org.springframework.stereotype.Component;
 
@@ -95,7 +96,7 @@ class ConnectionFinder {
     private static String question(Idea idea, List<Idea> others) {
         var text = new StringBuilder("Chosen idea: ").append(text(idea)).append("\n\nOther ideas:\n");
         for (int i = 0; i < others.size(); i++) text.append(i + 1).append(". ").append(text(others.get(i))).append('\n');
-        return text.append('\n').append(PrincipleWriter.isVietnamese(idea.title() + idea.statement())
+        return text.append('\n').append(Language.isVietnamese(idea.title() + idea.statement())
                 ? "Viết mọi reason bằng tiếng Việt (Vietnamese)." : "Write every reason in English.").toString();
     }
 

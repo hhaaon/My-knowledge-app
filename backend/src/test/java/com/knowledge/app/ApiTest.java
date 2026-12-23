@@ -48,7 +48,7 @@ class ApiTest {
     void emptyTestDatabase() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
         db.execute("truncate category, person, tag, source, principle, principle_tag, principle_connection, "
-                + "inbox_item, expression, person_profile, daily_quote, principle_picture");
+                + "inbox_item, expression, person_profile, daily_quote, principle_picture, embedding");
     }
 
     @Test

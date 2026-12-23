@@ -1,11 +1,12 @@
+import { hasConversation } from './components/adviser'
 import { isMusicOn } from './components/player'
 import { isReading } from './components/speech'
 
 const script = (page: Document) => page.querySelector('script[type=module][src]')?.getAttribute('src')
 const running = script(document)
 
-/** Reloading would lose text that is not saved yet, or cut off sound. */
-const busy = () => isReading() || isMusicOn() || !!document.querySelector('dialog[open]') ||
+/** Reloading would lose a conversation or text that is not saved yet, or cut off sound. */
+const busy = () => isReading() || isMusicOn() || hasConversation() || !!document.querySelector('dialog[open]') ||
   [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('input:not([type=range]), textarea')].some((field) => field.value)
 
 async function check() {

@@ -14,6 +14,7 @@ It runs on your own computer, works on your iPhone over a private connection, an
 
 - **Quick capture.** Save a thought in seconds and sort it later. On the iPhone this also works offline.
 - **One idea, many voices.** Browse by category, tag, person or search, and see how different people put the same idea.
+- **Advice from your own library.** Ask a question and get an answer built on your principles, with links to the ones it used. Facts are looked up on Wikipedia when needed. Questions and answers are never stored.
 - **A map of your ideas.** See how principles connect, and let a local model suggest links you missed.
 - **Help with wording.** Turn a quote into a short, clear principle, with a suggested category and tags. Tuned for English and Vietnamese.
 - **Research on people.** Look up who said it on Wikipedia, with key points that are each backed by a sentence from the article.
@@ -23,6 +24,8 @@ It runs on your own computer, works on your iPhone over a private connection, an
 The app suggests and you decide: AI suggestions are never saved to your ideas or connections without your approval.
 
 ![A principle on the map, with suggested connections shown as dotted lines](docs/images/map.png)
+
+![An answer to a question, with the principles it is based on](docs/images/ask.png)
 
 <p align="center">
   <img src="docs/images/phone-library.png" width="280" alt="The library on an iPhone-sized screen">
@@ -39,7 +42,7 @@ flowchart LR
     PC[Browser on the PC] --> API
     Phone[iPhone app] -->|Tailscale, private HTTPS| API
     API[Spring Boot API] --> DB[(PostgreSQL)]
-    API --> LLM[Ollama<br>text model]
+    API --> LLM[Ollama<br>text and search models]
     API --> IMG[stable-diffusion.cpp<br>image model]
     API --> Wiki[Wikipedia and Wikiquote]
 ```
@@ -48,12 +51,13 @@ flowchart LR
 |---|---|
 | Backend | Java 21, Spring Boot 4, PostgreSQL 18, Flyway |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, D3 |
-| AI | Gemma 4 E4B in Ollama, FLUX.2 klein 4B in stable-diffusion.cpp |
+| AI | Gemma 4 E4B and BGE-M3 in Ollama, FLUX.2 klein 4B in stable-diffusion.cpp |
 
 Some decisions behind it:
 
 - **Small models get small jobs.** Suggesting connections takes two requests, one to propose and one to judge, because a small model pads its first list with far-fetched links.
-- **AI claims are checked in code.** A key point about a person is dropped if the sentence it cites is not in the article.
+- **AI claims are checked in code.** A key point about a person is dropped if the sentence it cites is not in the article. An answer that names someone away from their own quote gets a warning.
+- **Principles do not answer medical or legal questions.** Those use only looked-up facts, however well a principle seems to fit.
 - **Nothing captured gets lost.** Ideas are stored on the device first and removed only once the server confirms. Sending one twice is harmless.
 - **AI is optional.** Without the models, capturing, filing, browsing and connecting ideas by hand still work.
 
@@ -62,7 +66,7 @@ Some decisions behind it:
 The start and setup scripts are for Windows. You need JDK 21, Node 22.12 or later, and PostgreSQL 18. [Ollama](https://ollama.com) is needed only for the AI features.
 
 1. Follow the [one-time setup](docs/guide.md#one-time-setup) to create the database and enter its password.
-2. For the AI features, run `ollama pull gemma4:e4b`.
+2. For the AI features, run `ollama pull gemma4:e4b` and `ollama pull bge-m3`.
 3. Double-click `start.cmd` and open http://localhost:8080.
 
 The [user guide](docs/guide.md) covers the iPhone, pictures, voices and backups.

@@ -5,7 +5,10 @@
 spring:
   datasource:
     password: change-me
-# Optional, for a more natural voice when reading aloud:
+# Optional: a more natural voice when reading aloud, and searching the
+# whole web instead of only Wikipedia when answering questions.
 # knowledge:
 #   speech:
 #     elevenlabs-key: "your key"
+#   advice:
+#     tavily-key: "your key"

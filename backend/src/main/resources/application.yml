@@ -2,6 +2,11 @@ server:
   address: 127.0.0.1   # no login, so never listen on the network
   port: 8080
 spring:
+  mvc:
+    problemdetails:
+      enabled: true
+    async:
+      request-timeout: 10m   # an answer may have to wait for a picture
   application:
     name: knowledge
   datasource:
@@ -19,9 +24,6 @@ spring:
       cache:
         cachecontrol:
           no-cache: true   # check for a newer version on every load
-  mvc:
-    problemdetails:
-      enabled: true
 knowledge:
   allowed-host: ${KNOWLEDGE_ALLOWED_HOST:}   # set by start.ps1 to the Tailscale name of this PC
   speech:   # reading aloud; without a key the browser's own free voice is used
@@ -33,6 +35,12 @@ knowledge:
   model:   # free, runs on this PC in Ollama
     url: http://127.0.0.1:11434
     name: gemma4:e4b
+    embedding: bge-m3   # finds ideas by meaning, also across languages; runs on the processor
+  advice:   # answers from the library; questions and answers are never stored
+    # Optional and private: searches the whole web instead of only Wikipedia. Set it in application-local.yml. It is not
+    # taken from the environment, where it may belong to another program.
+    tavily-key: ""
+    tavily-url: https://api.tavily.com
   pictures:   # drawn on this PC; set up once with setup-pictures.cmd
     folder: ${user.home}/.knowledge-app/pictures
     automatic: true   # draw every principle without a picture while the app is idle

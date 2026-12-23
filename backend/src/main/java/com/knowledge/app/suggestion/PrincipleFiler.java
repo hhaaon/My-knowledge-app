@@ -9,6 +9,7 @@ import java.util.Map;
 
 import com.knowledge.app.category.CategoryRepository;
 import com.knowledge.app.common.NameCount;
+import com.knowledge.app.model.Language;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
 import com.knowledge.app.suggestion.PrincipleWriter.Suggestion;
@@ -90,7 +91,7 @@ class PrincipleFiler {
             text.append(i + 1).append(". ").append(s.title()).append(". ").append(s.statement()).append('\n');
         }
         // Said last and by name, as in PrincipleWriter.
-        return text.append('\n').append(PrincipleWriter.isVietnamese(suggestions.getFirst().title() + suggestions.getFirst().statement())
+        return text.append('\n').append(Language.isVietnamese(suggestions.getFirst().title() + suggestions.getFirst().statement())
                 ? "Viết mọi area và tag mới bằng tiếng Việt (Vietnamese). Ví dụ area: Tâm lý, Phát triển bản thân, "
                         + "Công việc, Tiền bạc, Sức khỏe, Mối quan hệ, Học tập, Khoa học."
                 : "Write every area and new tag in the same language as the ideas.").toString();

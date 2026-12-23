@@ -5,6 +5,7 @@ How to set up the app and use each feature. For an overview, see the [README](..
 - [One-time setup](#one-time-setup)
 - [Run](#run)
 - [Use it on your iPhone](#use-it-on-your-iphone)
+- [Ask for advice](#ask-for-advice)
 - [Get help with the wording](#get-help-with-the-wording)
 - [Pictures](#pictures)
 - [Music](#music)
@@ -78,6 +79,32 @@ In the Shortcuts app, create a shortcut named *Save to Knowledge*:
 7. Add **If** that value *has any value*: **Show Notification** "Saved". **Otherwise**: **Show Alert** "NOT saved. Is the app running on your PC?".
 
 You can leave the idea empty to save only the link. The shortcut cannot hold ideas back like the app does: if the PC cannot be reached, or the app is not running on it, nothing is saved and you need to share again later.
+
+## Ask for advice
+
+Press **Ask** and write what is on your mind, in English or Vietnamese. The app finds the principles and quotes that fit by meaning, not only by words, and the model on your PC answers from them. The numbers in the answer lead to what it is based on. You can ask follow-up questions.
+
+It needs two models, once:
+
+```powershell
+ollama pull gemma4:e4b
+ollama pull bge-m3
+```
+
+Without `bge-m3`, ideas are found only by shared words. After you add many ideas at once, it takes a few minutes until all can be found by meaning.
+
+- **Nothing is stored.** The conversation is only in the open page. It is gone when you press **New conversation**, reload or close the app.
+- **The internet** is used only when a question needs facts, and only then are a few search words sent to Wikipedia. Your question and your notes stay on the PC. The page shows which words were sent. Clear **Look up facts on the internet** to prevent it.
+- **Health and law.** These answers use only looked-up facts, not your principles, and do not replace a professional.
+- **Check what matters.** It is a small model: it can stretch a principle too far or misunderstand a source.
+
+**Search the whole web.** Wikipedia has little about news, prices or products. If you have a key for [Tavily](https://tavily.com), add it to `backend\application-local.yml` and restart the app. The search words then go to Tavily instead.
+
+```yaml
+knowledge:
+  advice:
+    tavily-key: "your key"
+```
 
 ## Get help with the wording
 

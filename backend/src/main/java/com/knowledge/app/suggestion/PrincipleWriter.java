@@ -6,8 +6,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Pattern;
 
+import com.knowledge.app.model.Language;
 import com.knowledge.app.model.LocalModel;
 import org.springframework.stereotype.Component;
 
@@ -19,9 +19,6 @@ class PrincipleWriter {
 
     /** What fits in the model's context together with the instructions and the answer. */
     private static final int MAX_LENGTH = 8000;
-    /** Letters used in Vietnamese and hardly anywhere else. */
-    private static final Pattern VIETNAMESE = Pattern.compile("[ăđơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]",
-            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
 
     // The examples matter: without them the 4B model kept the quote's imagery and wrote cryptic titles.
     private static final String INSTRUCTIONS = """
@@ -64,7 +61,7 @@ class PrincipleWriter {
         String input = text.strip();
         if (input.length() > MAX_LENGTH) input = input.substring(0, MAX_LENGTH);
         // Said last and by name, or the English examples win over the language of the text.
-        String language = isVietnamese(input)
+        String language = Language.isVietnamese(input)
                 ? "Viết mọi title và statement bằng tiếng Việt (Vietnamese)."
                 : "Write every title and statement in the same language as the text.";
         Answer answer = model.ask(INSTRUCTIONS, "Text:\n" + input + "\n\n" + language,
@@ -80,10 +77,5 @@ class PrincipleWriter {
             }
         }
         return usable;
-    }
-
-    static boolean isVietnamese(String text) {
-        long letters = text.codePoints().filter(Character::isLetter).count();
-        return VIETNAMESE.matcher(text).results().count() > letters * 0.05;
     }
 }

@@ -77,7 +77,7 @@ class PictureService {
     void request(long principleId) {
         if (!engine.installed()) {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                    "Pictures are not set up on the PC yet. See \"Pictures\" in README.md.");
+                    "Pictures are not set up on the PC yet. See \"Pictures\" in docs/guide.md.");
         }
         int found = db.sql("""
                 insert into principle_picture (principle_id, status) select id, 'WAITING' from principle where id = :id
