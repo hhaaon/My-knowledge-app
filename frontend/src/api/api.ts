@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { accountHeader, reportLoggedOut } from './account'
 
 export type NameCount = { id: number; name: string; principleCount: number }
 export type SourceType = 'BOOK' | 'VIDEO' | 'COURSE' | 'X_POST' | 'ARTICLE' | 'OTHER'
@@ -130,8 +131,10 @@ export async function api<T = void>(method: string, path: string, body?: unknown
   try {
     response = await fetch(`/api${path}`, {
       method,
-      headers: body === undefined ? undefined
-        : { 'Content-Type': body instanceof File ? 'application/x-document' : 'application/json' },
+      headers: {
+        ...accountHeader(),
+        ...(body === undefined ? {} : { 'Content-Type': body instanceof File ? 'application/x-document' : 'application/json' }),
+      },
       body: body === undefined || body instanceof File ? body : JSON.stringify(body),
       // A sleeping PC never answers, so do not wait forever.
       signal: AbortSignal.timeout(timeout),
@@ -140,6 +143,7 @@ export async function api<T = void>(method: string, path: string, body?: unknown
     throw new Error('Your PC cannot be reached. Check that it is on and that Tailscale is connected.')
   }
   const text = await response.text().catch(() => '')
+  if (response.status === 401) reportLoggedOut()
   if (!response.ok) {
     let detail: string | undefined
     try {

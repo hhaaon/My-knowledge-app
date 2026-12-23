@@ -19,6 +19,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import com.jayway.jsonpath.JsonPath;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
+import com.knowledge.app.account.TestAccount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -53,6 +54,7 @@ class DocumentTest {
     @BeforeEach
     void emptyTestDatabase() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
+        TestAccount.only(db);
         db.execute("truncate document cascade");
         db.execute("truncate inbox_item cascade");
         // The same first letter means the same idea.

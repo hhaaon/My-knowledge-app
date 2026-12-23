@@ -17,6 +17,7 @@ import javax.imageio.ImageIO;
 
 import com.knowledge.app.model.LocalModel.ModelException;
 import com.knowledge.app.picture.PictureEngine.PictureException;
+import com.knowledge.app.account.TestAccount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,6 +48,7 @@ class PictureTest {
     @BeforeEach
     void onePrinciple() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
+        TestAccount.only(db);
         db.execute("truncate principle cascade");
         id = db.queryForObject("insert into principle (title, statement, created_at, updated_at) "
                 + "values ('Rest', 'Sleep.', now(), now() - interval '1 hour') returning id", Long.class);

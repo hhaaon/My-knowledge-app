@@ -1,4 +1,5 @@
 # Builds and runs the app for this PC and, through Tailscale, for the phone.
+param([switch]$ResetPassword)   # prints a link to choose a new password for the owner
 $ErrorActionPreference = 'Stop'
 $port = if ($env:SERVER_PORT) { $env:SERVER_PORT } else { 8080 }
 
@@ -21,6 +22,7 @@ if (Test-Path $tailscale) {
     try { $name = ((& $tailscale status --json | Out-String | ConvertFrom-Json).Self.DNSName).TrimEnd('.') } catch { }
 }
 $env:KNOWLEDGE_ALLOWED_HOST = $name
+$env:KNOWLEDGE_RESET_PASSWORD = "$ResetPassword".ToLower()
 
 # Keep the PC (not the screen) awake while this window is open, so the phone can reach it.
 $power = Add-Type -PassThru -Name Power -Namespace Knowledge -MemberDefinition `

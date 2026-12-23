@@ -11,6 +11,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import com.knowledge.app.account.Accounts;
+import com.knowledge.app.account.CurrentAccount;
 import com.knowledge.app.matching.TextVectors;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
@@ -46,12 +48,14 @@ class LibrarySearch {
     private static final int PREPARE_NOW = 32;
 
     private final JdbcClient db;
+    private final Accounts accounts;
     private final LocalModel model;
     private final TextVectors vectors;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("vectors").factory());
 
-    LibrarySearch(JdbcClient db, LocalModel model, TextVectors vectors) {
+    LibrarySearch(JdbcClient db, Accounts accounts, LocalModel model, TextVectors vectors) {
+        this.accounts = accounts;
         this.db = db;
         this.model = model;
         this.vectors = vectors;
@@ -76,7 +80,8 @@ class LibrarySearch {
     }
 
     void prepare() {
-        List<String> texts = texts(all());
+        // Of everybody at once, or one library would push out the others.
+        List<String> texts = accounts.all().stream().flatMap(a -> CurrentAccount.call(a, () -> texts(all())).stream()).toList();
         vectors.keepOnly(texts);
         vectors.prepare(texts, Integer.MAX_VALUE);
     }

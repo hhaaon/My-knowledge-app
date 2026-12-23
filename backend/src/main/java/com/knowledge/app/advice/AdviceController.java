@@ -6,6 +6,8 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.function.Consumer;
 
+import com.knowledge.app.account.CurrentAccount;
+import com.knowledge.app.account.CurrentAccount.Account;
 import com.knowledge.app.advice.Adviser.Event;
 import com.knowledge.app.advice.Adviser.Exchange;
 import com.knowledge.app.model.LocalModel.ModelException;
@@ -44,7 +46,8 @@ class AdviceController {
     @PostMapping("/api/advice")
     ResponseEntity<StreamingResponseBody> ask(@Valid @RequestBody Asked asked) {
         List<Exchange> earlier = asked.earlier().stream().map(e -> new Exchange(e.question(), e.answer())).toList();
-        StreamingResponseBody body = out -> {
+        Account account = CurrentAccount.get();   // the answer is written in another thread
+        StreamingResponseBody body = out -> CurrentAccount.run(account, () -> {
             Consumer<Event> send = event -> {
                 try {
                     out.write((json.writeValueAsString(event) + "\n").getBytes(StandardCharsets.UTF_8));
@@ -64,7 +67,7 @@ class AdviceController {
                 log.error("Answering failed", e);
                 send.accept(Event.of("error", "No answer: something went wrong on the PC. Try again."));
             }
-        };
+        });
         return ResponseEntity.ok().contentType(MediaType.APPLICATION_NDJSON).cacheControl(CacheControl.noStore()).body(body);
     }
 }

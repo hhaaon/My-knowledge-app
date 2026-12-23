@@ -1,21 +1,22 @@
 import { useSyncExternalStore } from 'react'
+import { outboxKey } from './account'
 import { api, ApiError, type InboxItem } from './api'
 
 /**
  * Captures are stored on this device first and removed only once the server confirms them.
+ * Each account has its own, so that nobody else's login on this device sends them.
  * The clientId lets the server ignore a repeat when its first answer got lost.
  */
 export type Capture = { text: string; url: string; person: string }
 export type Pending = Capture & { clientId: string; rejected?: string }
 
-const KEY = 'outbox'
 const listeners = new Set<() => void>()
 let cachedRaw: string | null = null
 let cached: Pending[] = []
 let sending: Promise<number> | null = null
 
 function read(): Pending[] {
-  const raw = localStorage.getItem(KEY)
+  const raw = localStorage.getItem(outboxKey())
   if (raw !== cachedRaw) {
     cachedRaw = raw
     cached = raw ? JSON.parse(raw) : []
@@ -24,7 +25,7 @@ function read(): Pending[] {
 }
 
 function write(items: Pending[]) {
-  localStorage.setItem(KEY, JSON.stringify(items))
+  localStorage.setItem(outboxKey(), JSON.stringify(items))
   listeners.forEach((notify) => notify())
 }
 

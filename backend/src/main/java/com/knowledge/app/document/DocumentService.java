@@ -14,6 +14,9 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 
+import com.knowledge.app.account.Accounts;
+import com.knowledge.app.account.CurrentAccount;
+import com.knowledge.app.account.CurrentAccount.Account;
 import com.knowledge.app.common.NotFoundException;
 import com.knowledge.app.common.Text;
 import com.knowledge.app.document.Chapters.Chapter;
@@ -77,6 +80,7 @@ class DocumentService {
             from document d""";
 
     private final JdbcClient db;
+    private final Accounts accounts;
     private final IdeaFinder finder;
     private final Chapters chapters;
     private final TransactionTemplate transaction;
@@ -85,9 +89,12 @@ class DocumentService {
     private volatile String problem;
     /** Average of the sections read lately; 0 before the first. */
     private volatile double secondsPerSection;
+    /** How many people's documents are being read in turn. */
+    private volatile int readers;
 
-    DocumentService(JdbcClient db, IdeaFinder finder, Chapters chapters, TransactionTemplate transaction) {
+    DocumentService(JdbcClient db, Accounts accounts, IdeaFinder finder, Chapters chapters, TransactionTemplate transaction) {
         this.db = db;
+        this.accounts = accounts;
         this.finder = finder;
         this.chapters = chapters;
         this.transaction = transaction;
@@ -119,7 +126,7 @@ class DocumentService {
         String contents = db.sql("select coalesce(contents, '') from document where id = :id").param("id", id)
                 .query(String.class).optional().filter(c -> !c.isEmpty()).orElse(null);
         return new Detail(document, ideas, reading || document.status().equals("PREPARING") ? problem : null,
-                before == 0 ? null : (int) Math.ceil(before * secondsPerSection / 60), contents, chapters);
+                before == 0 ? null : (int) Math.ceil(before * secondsPerSection * Math.max(1, readers) / 60), contents, chapters);
     }
 
     /** What stands around the passage of an idea in the document. */
@@ -297,8 +304,27 @@ class DocumentService {
         }
     }
 
-    /** Makes one table of contents, reads one section or finishes one document. Returns false if there is nothing to do. */
+    /** Takes one step for everybody, so that nobody waits for another's whole book. Returns false if there is nothing to do. */
     synchronized boolean readNext() {
+        int steps = 0;
+        RuntimeException failure = null;
+        for (Account account : accounts.all()) {
+            try {
+                if (CurrentAccount.call(account, this::step)) steps++;
+            } catch (RuntimeException e) {
+                failure = e;
+            }
+        }
+        readers = steps;
+        if (failure != null) {
+            if (steps == 0) throw failure;
+            log.warn("One document cannot be read; the others go on", failure);
+        }
+        return steps > 0;
+    }
+
+    /** Makes one table of contents, reads one section or finishes one document. */
+    private boolean step() {
         // First, because the user is waiting for it.
         Optional<Long> unprepared = db.sql("select id from document where status = 'PREPARING' order by id limit 1")
                 .query(Long.class).optional();

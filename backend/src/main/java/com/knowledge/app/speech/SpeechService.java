@@ -10,6 +10,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 
+import com.knowledge.app.account.CurrentAccount;
 import com.knowledge.app.common.NotFoundException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,7 +38,7 @@ class SpeechService {
     }
 
     boolean hasRecordedVoice() {
-        return voice.available();
+        return voice.available() && CurrentAccount.isOwner();   // whose key it is
     }
 
     /** What is read aloud, without Markdown signs and web addresses. */
@@ -57,7 +58,7 @@ class SpeechService {
     /** The recording of a text, made the first time and kept. One at a time, so that nothing is paid for twice. */
     synchronized Path recording(String kind, long id) {
         String text = text(kind, id);
-        if (!voice.available()) throw unavailable("No ElevenLabs key is set");
+        if (!hasRecordedVoice()) throw unavailable("No ElevenLabs key is set");
         Path file = recordings.resolve(hash(voice.sound() + "\n" + text) + ".mp3");
         if (Files.exists(file)) return file;
         if (text.length() > MAX_PAID_CHARACTERS) throw unavailable("This text is too long for ElevenLabs");

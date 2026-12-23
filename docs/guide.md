@@ -4,7 +4,9 @@ How to set up the app and use each feature. For an overview, see the [README](..
 
 - [One-time setup](#one-time-setup)
 - [Run](#run)
+- [Your account](#your-account)
 - [Use it on your iPhone](#use-it-on-your-iphone)
+- [Invite other people](#invite-other-people)
 - [Ask for advice](#ask-for-advice)
 - [Read a document](#read-a-document)
 - [Get help with the wording](#get-help-with-the-wording)
@@ -49,9 +51,17 @@ Double-click `start.cmd`, wait for the backend to start, then open **http://loca
 
 The window must stay open. It keeps the PC from going to sleep on its own while the app runs, but closing the laptop lid or choosing Sleep still makes the app unreachable.
 
+## Your account
+
+The first time you open the app on the PC, choose a name and a password. You are then the owner, and everything already stored belongs to you. A device stays logged in until you log out or do not use it for 180 days.
+
+Your account is at the bottom of the left panel; on the iPhone it is the person at the top of the Library. There you can change your password, connect other apps, log out, and invite other people.
+
+**Forgot your password?** Close the app, open PowerShell in the project folder and run `.\start.cmd -ResetPassword`. The window shows a link to choose a new one. Nothing in the library is lost.
+
 ## Use it on your iPhone
 
-The iPhone and the PC use the same database on the PC, so there is nothing to synchronize. Tailscale gives the iPhone a private, encrypted connection to the PC from anywhere. Only devices signed in to your Tailscale account can reach the app, so protect that account with two-step verification: the app itself has no login.
+The iPhone and the PC use the same database on the PC, so there is nothing to synchronize. Tailscale gives the iPhone a private, encrypted connection to the PC from anywhere. Only your own devices, and those of people you share the PC with, can reach the app.
 
 **Once, on the PC**
 
@@ -64,23 +74,44 @@ The iPhone and the PC use the same database on the PC, so there is nothing to sy
 
 1. Install Tailscale from the App Store, sign in to the same account, and connect.
 2. Open the iPhone address in Safari, tap Share, then **Add to Home Screen**.
-3. Open the app from its new icon once while connected, so it can store what it needs to open offline.
+3. Open the app from its new icon while connected and log in there. It then also stores what it needs to open offline.
 
 **Without a connection**, the app still opens and keeps new ideas on the iPhone. They are sent when you next open it and the PC can be reached. Do not delete the icon while ideas are waiting: they would be lost. Browsing and filing need the connection.
 
 ### Share from YouTube, X or Safari
 
-In the Shortcuts app, create a shortcut named *Save to Knowledge*:
+The shortcut needs a key: in the app, open your account, press **Connect an app**, name it *Shortcut* and copy the key.
+
+Then, in the Shortcuts app, create a shortcut named *Save to Knowledge*:
 
 1. In its details, turn on **Show in Share Sheet** and accept URLs and Text.
 2. Add **Get URLs from Input**, using the Shortcut Input.
 3. Add **Get Item from List**: First Item.
 4. Add **Ask for Input**: Text, with the question "What is the idea?".
-5. Add **Get Contents of URL** with your iPhone address followed by `/api/inbox`. Set Method to POST and Request Body to JSON, and add two Text fields: `url` with the item from step 3, and `text` with the answer from step 4.
+5. Add **Get Contents of URL** with your iPhone address followed by `/api/inbox`. Set Method to POST. Under Headers, add `Authorization` with the value `Bearer `, a space and your key. Set Request Body to JSON, and add two Text fields: `url` with the item from step 3, and `text` with the answer from step 4.
 6. Add **Get Dictionary Value**: the value for `id` in Contents of URL.
 7. Add **If** that value *has any value*: **Show Notification** "Saved". **Otherwise**: **Show Alert** "NOT saved. Is the app running on your PC?".
 
 You can leave the idea empty to save only the link. The shortcut cannot hold ideas back like the app does: if the PC cannot be reached, or the app is not running on it, nothing is saved and you need to share again later.
+
+## Invite other people
+
+Family and friends can use the app on your PC, each with a library of their own. In the app nobody sees another person's library, not even you.
+
+1. Set up Tailscale on the PC as described [above](#use-it-on-your-iphone).
+2. In the Tailscale admin console, under **Machines**, open the menu of the PC, choose [**Share**](https://tailscale.com/docs/features/sharing) and send the person the invitation. They install Tailscale, accept it, and can then reach this PC but none of your other devices.
+3. In the app, open your account and press **Invite someone**. Send them the link. It works once, within 7 days.
+4. They open the link and choose a name and password. On an iPhone they then add the app to the Home Screen and log in once more there, because its icon does not share logins with Safari.
+
+Good to know:
+
+- **Everything is on your PC.** The app works for them only while your PC is on and the app is running. Tell them that whoever controls the PC could read its database directly, and [back up](#back-up) for everybody.
+- **The models take turns.** They answer one request at a time, so several people at once have to wait. Documents of different people are read in turn, one section each.
+- **Your keys stay yours.** ElevenLabs and Tavily are used only for you. The others hear the browser's voice, and their facts come from Wikipedia.
+- **Forgotten passwords.** Press **New password link** next to their name and send them the link.
+- **Remove** deletes a person's account and whole library for good. Also stop sharing the PC with them in Tailscale.
+
+Do not put the app on the public internet, also not with `tailscale funnel`. It is made for people you know.
 
 ## Ask for advice
 
@@ -195,7 +226,17 @@ Another app of yours, such as a book reader, can send ideas to the Inbox with th
 ## Back up
 
 ```powershell
-& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -h localhost -p 5433 -U knowledge -Fc -f knowledge.dump knowledge
+$env:PGOPTIONS = "-c app.all_accounts=on"
+& "C:\Program Files\PostgreSQL\18\bin\pg_dump.exe" -h localhost -p 5433 -U knowledge --enable-row-security -Fc -f knowledge.dump knowledge
+$env:PGOPTIONS = ""
 ```
 
-Keep the file outside this folder, because it contains all your notes.
+The first line includes the libraries of all accounts. **Without it the backup would be made, but empty.** Keep the file outside this folder, because it contains everybody's notes.
+
+To restore it into a new, empty database:
+
+```powershell
+$pg = "C:\Program Files\PostgreSQL\18\bin"
+& "$pg\createdb.exe" -h localhost -p 5433 -U postgres -O knowledge knowledge_restored
+& "$pg\pg_restore.exe" -h localhost -p 5433 -U knowledge --no-owner -d knowledge_restored knowledge.dump
+```

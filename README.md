@@ -8,7 +8,7 @@ The same idea turns up in books, videos and podcasts, worded differently each ti
 
 ![The library, with a quote of the day and principles grouped by category](docs/images/library.png)
 
-It runs on your own computer, works on your iPhone over a private connection, and uses AI models that run locally. No account or subscription is needed.
+It runs on your own computer, works on your iPhone over a private connection, and uses AI models that run locally. No subscription is needed. Family and friends can join, each with a private library of their own.
 
 ## Features
 
@@ -20,6 +20,7 @@ It runs on your own computer, works on your iPhone over a private connection, an
 - **Help with wording.** Turn a quote into a short, clear principle, with a suggested category and tags. Tuned for English and Vietnamese.
 - **Research on people.** Look up who said it on Wikipedia, with key points that are each backed by a sentence from the article.
 - **A picture for each idea**, drawn by an image model on your own graphics card.
+- **Share the app, not your notes.** Invite people with a link. The database itself keeps every library apart.
 - **Open to your other apps.** A book reader, for example, can [send ideas](docs/api.md) with the book, author and page.
 - **Extras.** A quote of the day, reading aloud, and calm piano music.
 
@@ -74,7 +75,7 @@ The start and setup scripts are for Windows. You need JDK 21, Node 22.12 or late
 The [user guide](docs/guide.md) covers the iPhone, pictures, voices and backups.
 
 > [!WARNING]
-> The app has no login. It only listens on your own computer, so do not expose it to the internet.
+> The app is made for you and people you know, over a private connection. Do not expose it to the internet.
 
 ## Development
 

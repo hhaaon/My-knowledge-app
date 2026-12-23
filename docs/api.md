@@ -4,7 +4,9 @@ Another app, such as a book reader, can send ideas to the Inbox. You then file t
 
 ## Send an idea
 
-`POST http://localhost:8080/api/inbox` with `Content-Type: application/json`:
+Your app needs a key, so that ideas reach the right person's Inbox. In Knowledge, open your account, press **Connect an app** and copy the key. It can only add ideas: it cannot read or change anything. Keep it as secret as a password.
+
+`POST http://localhost:8080/api/inbox` with `Content-Type: application/json` and `Authorization: Bearer <key>`:
 
 ```json
 {
@@ -35,6 +37,7 @@ Links must start with `http://` or `https://`.
 |---|---|---|
 | `201` | Stored. The body has the item with its `id`. | Mark the idea as sent. |
 | `400` | Something is missing or wrong; `detail` says what. | Show it. Trying again does not help. |
+| `401` | The key is missing or was removed. | Ask for a new key. Keep the idea and send it later. |
 | `403` | Your app's address is not allowed, see below. | |
 | No answer | The PC is off or Knowledge is not running. | Keep the idea and send it later with the same `clientId`. |
 
@@ -43,10 +46,10 @@ Knowledge does not update an idea that was already sent. If the reader changes a
 ## Example
 
 ```js
-async function sendToKnowledge(idea) {
+async function sendToKnowledge(idea, key) {
   const response = await fetch('http://localhost:8080/api/inbox', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
     body: JSON.stringify(idea),
   })
   if (!response.ok) throw new Error((await response.json().catch(() => null))?.detail ?? `Not saved (${response.status})`)
@@ -56,7 +59,7 @@ async function sendToKnowledge(idea) {
 
 ## Where your app runs
 
-- **On the same PC, from its own server or as a desktop program:** nothing to set up.
+- **On the same PC, from its own server or as a desktop program:** the key is enough.
 - **As a web page that sends from the browser:** browsers block this until Knowledge allows the page's address. Add it to `connected-apps` in `backend/src/main/resources/application.yml` and restart Knowledge. Separate several with commas.
 
   ```yaml
@@ -65,6 +68,6 @@ async function sendToKnowledge(idea) {
   ```
 
   Allowed pages can only add ideas to the Inbox. They cannot read or change anything.
-- **On your phone or another device:** use the Tailscale address that `start.cmd` prints, instead of `http://localhost:8080`. The device must be signed in to your Tailscale account.
+- **On your phone or another device:** use the Tailscale address that `start.cmd` prints, instead of `http://localhost:8080`. The device needs Tailscale.
 
-There is no password: any program on your PC, and any device in your Tailscale network, can reach the API. Never put it on the public internet.
+Never put the API on the public internet.

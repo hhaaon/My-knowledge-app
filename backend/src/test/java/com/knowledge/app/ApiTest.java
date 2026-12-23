@@ -15,6 +15,7 @@ import java.util.function.Consumer;
 
 import com.jayway.jsonpath.JsonPath;
 import com.knowledge.app.research.PersonResearcher;
+import com.knowledge.app.account.TestAccount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +48,7 @@ class ApiTest {
     @BeforeEach
     void emptyTestDatabase() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
+        TestAccount.only(db);
         db.execute("truncate category, person, tag, source, principle, principle_tag, principle_connection, "
                 + "inbox_item, expression, person_profile, daily_quote, principle_picture, embedding");
     }

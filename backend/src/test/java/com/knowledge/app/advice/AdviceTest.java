@@ -21,6 +21,7 @@ import com.knowledge.app.advice.LibrarySearch.Match;
 import com.knowledge.app.advice.LibrarySearch.Quote;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
+import com.knowledge.app.account.TestAccount;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
@@ -55,6 +56,7 @@ class AdviceTest {
     @BeforeEach
     void twoPrinciples() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
+        TestAccount.only(db);
         db.execute("truncate category, person, tag, source, principle, principle_tag, inbox_item, expression, embedding cascade");
         when(model.embeddingModel()).thenReturn("test-embedding");
         library.prepare();   // forgets what earlier tests left in memory

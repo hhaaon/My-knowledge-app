@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.knowledge.app.account.CurrentAccount;
 import com.knowledge.app.matching.TextVectors;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
@@ -59,13 +60,18 @@ class Internet {
         http = RestClient.builder().requestFactory(factory).defaultHeader("User-Agent", userAgent).build();
     }
 
+    /** The key is the owner's, who pays for what goes beyond its free share. */
+    private boolean usesTheWeb() {
+        return !tavilyKey.isEmpty() && CurrentAccount.isOwner();
+    }
+
     String name() {
-        return tavilyKey.isEmpty() ? "Wikipedia" : "the web";
+        return usesTheWeb() ? "the web" : "Wikipedia";
     }
 
     /** @param question stays on the PC; it only helps to choose the passages */
     List<Passage> search(String query, String question) {
-        if (!tavilyKey.isEmpty()) {
+        if (usesTheWeb()) {
             try {
                 return web(query);
             } catch (RestClientException e) {

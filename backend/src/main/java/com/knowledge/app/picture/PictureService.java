@@ -2,12 +2,16 @@ package com.knowledge.app.picture;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collections;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import com.knowledge.app.account.Accounts;
+import com.knowledge.app.account.CurrentAccount;
+import com.knowledge.app.account.CurrentAccount.Account;
 import com.knowledge.app.common.NotFoundException;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
@@ -32,6 +36,7 @@ class PictureService {
     /** @param version changes with every new picture; null without one */
     record Picture(long principleId, String status, Long version, String error) {}
     record Overview(boolean available, Long drawing, List<Picture> pictures) {}
+    private record Drawing(long account, long principle) {}
     private record Idea(long id, String title, String statement) {}
 
     private static final Logger log = LoggerFactory.getLogger(PictureService.class);
@@ -42,18 +47,21 @@ class PictureService {
     private static final Duration PAUSE_AFTER_FAILURE = Duration.ofMinutes(10);
 
     private final JdbcClient db;
+    private final Accounts accounts;
     private final PictureEngine engine;
     private final SceneWriter scenes;
     private final LocalModel model;
     private final boolean automatic;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("pictures").factory());
-    private volatile Long drawing;
+    private volatile Drawing drawing;
+    private int turn;
     private volatile Instant pausedUntil = Instant.EPOCH;
 
-    PictureService(JdbcClient db, PictureEngine engine, SceneWriter scenes, LocalModel model,
+    PictureService(JdbcClient db, Accounts accounts, PictureEngine engine, SceneWriter scenes, LocalModel model,
                    @Value("${knowledge.pictures.automatic}") boolean automatic) {
         this.db = db;
+        this.accounts = accounts;
         this.engine = engine;
         this.scenes = scenes;
         this.model = model;
@@ -61,7 +69,8 @@ class PictureService {
     }
 
     Overview overview() {
-        return new Overview(engine.installed(), drawing, db.sql("""
+        Drawing now = drawing;
+        return new Overview(engine.installed(), now != null && now.account() == CurrentAccount.get().id() ? now.principle() : null, db.sql("""
                 select principle_id, status, error,
                        case when jpeg is not null then (extract(epoch from updated_at) * 1000)::bigint end as version
                 from principle_picture order by principle_id""").query(Picture.class).list());
@@ -106,22 +115,38 @@ class PictureService {
 
     synchronized void drawNext() {
         if (!engine.installed()) return;
-        Optional<Idea> asked = db.sql("""
-                select p.id, p.title, p.statement from principle p join principle_picture i on i.principle_id = p.id
-                where i.status = 'WAITING' order by i.updated_at limit 1""").query(Idea.class).optional();
-        if (asked.isPresent()) draw(asked.get(), true);
-        else if (automatic && Instant.now().isAfter(pausedUntil) && model.idleFor(IDLE)) {
-            db.sql("""
-                    select p.id, p.title, p.statement from principle p
-                    where p.updated_at < now() - make_interval(secs => :settle)
-                      and not exists (select from principle_picture i where i.principle_id = p.id)
-                    order by p.id desc limit 1""").param("settle", SETTLE_SECONDS).query(Idea.class).optional()
-                    .ifPresent(idea -> draw(idea, false));
+        List<Account> inTurn = accounts.all();
+        Collections.rotate(inTurn, turn++);   // so that nobody waits behind all pictures of another
+        for (Account account : inTurn) {
+            if (CurrentAccount.call(account, this::drawAsked)) return;
+        }
+        if (!automatic) return;
+        for (Account account : inTurn) {
+            if (Instant.now().isBefore(pausedUntil) || !model.idleFor(IDLE)) return;
+            if (CurrentAccount.call(account, this::drawMissing)) return;
         }
     }
 
+    private boolean drawAsked() {
+        Optional<Idea> asked = db.sql("""
+                select p.id, p.title, p.statement from principle p join principle_picture i on i.principle_id = p.id
+                where i.status = 'WAITING' order by i.updated_at limit 1""").query(Idea.class).optional();
+        asked.ifPresent(idea -> draw(idea, true));
+        return asked.isPresent();
+    }
+
+    private boolean drawMissing() {
+        Optional<Idea> missing = db.sql("""
+                select p.id, p.title, p.statement from principle p
+                where p.updated_at < now() - make_interval(secs => :settle)
+                  and not exists (select from principle_picture i where i.principle_id = p.id)
+                order by p.id desc limit 1""").param("settle", SETTLE_SECONDS).query(Idea.class).optional();
+        missing.ifPresent(idea -> draw(idea, false));
+        return missing.isPresent();
+    }
+
     private void draw(Idea idea, boolean asked) {
-        drawing = idea.id();
+        drawing = new Drawing(CurrentAccount.get().id(), idea.id());
         try {
             String scene = scenes.scene(idea.title(), idea.statement());
             byte[] jpeg = model.withGraphicsCard(() -> engine.draw(scene));

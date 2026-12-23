@@ -5,6 +5,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
+import com.knowledge.app.account.Accounts;
+import com.knowledge.app.account.CurrentAccount;
+import com.knowledge.app.account.CurrentAccount.Account;
 import com.knowledge.app.common.NotFoundException;
 import com.knowledge.app.expression.Expression;
 import com.knowledge.app.expression.ExpressionRepository;
@@ -30,11 +33,13 @@ class ResearchService {
     private final ExpressionRepository expressions;
     private final PersonResearcher researcher;
     private final TransactionTemplate transaction;
+    private final Accounts accounts;
     private final ExecutorService worker = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().daemon().name("research").factory());
 
     ResearchService(ProfileRepository profiles, PersonRepository people, ExpressionRepository expressions,
-                    PersonResearcher researcher, TransactionTemplate transaction) {
+                    PersonResearcher researcher, TransactionTemplate transaction, Accounts accounts) {
+        this.accounts = accounts;
         this.profiles = profiles;
         this.people = people;
         this.expressions = expressions;
@@ -58,7 +63,8 @@ class ResearchService {
             return expressions.findByPersonIdOrderByPrincipleTitleAscIdAsc(personId).stream()
                     .limit(MAX_QUOTES).map(Expression::getText).toList();
         });
-        if (quotes != null) worker.execute(() -> run(personId, title, quotes));
+        Account account = CurrentAccount.get();
+        if (quotes != null) worker.execute(() -> CurrentAccount.run(account, () -> run(personId, title, quotes)));
     }
 
     private void run(Long personId, String title, List<String> quotes) {
@@ -82,8 +88,9 @@ class ResearchService {
 
     @EventListener(ApplicationReadyEvent.class)
     void failInterrupted() {
-        transaction.executeWithoutResult(status -> profiles.findByStatus(ResearchStatus.RUNNING)
-                .forEach(p -> p.failed("The app was closed during the research. Start it again.")));
+        accounts.all().forEach(a -> CurrentAccount.run(a, () -> transaction.executeWithoutResult(
+                status -> profiles.findByStatus(ResearchStatus.RUNNING)
+                        .forEach(p -> p.failed("The app was closed during the research. Start it again.")))));
     }
 
     @PreDestroy

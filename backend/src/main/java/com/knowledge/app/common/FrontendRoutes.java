@@ -10,7 +10,7 @@ class FrontendRoutes implements WebMvcConfigurer {
     @Override
     public void addViewControllers(ViewControllerRegistry registry) {
         for (String path : new String[] {"/", "/principles/{id}", "/people", "/people/{id}", "/graph", "/ask", "/inbox",
-                "/inbox/{id}", "/documents", "/documents/{id}"}) {
+                "/inbox/{id}", "/documents", "/documents/{id}", "/account", "/join"}) {
             registry.addViewController(path).setViewName("forward:/index.html");
         }
     }

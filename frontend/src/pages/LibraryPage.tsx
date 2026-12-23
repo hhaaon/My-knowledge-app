@@ -10,6 +10,7 @@ import { PrincipleFields } from '../components/Fields'
 import { WritingHelp } from '../components/WritingHelp'
 import { expressionDraft, expressionInput, principleDraft, principleInput } from '../components/forms'
 import { Avatar } from '../components/look'
+import { AccountLink } from '../components/AccountLink'
 import { MusicButton } from '../components/Music'
 import { PictureCover } from '../components/Picture'
 
@@ -53,8 +54,8 @@ export function LibraryPage() {
     <>
       <div className="heading">
         <h1>Library</h1>
-        <MusicButton phone />
-        <button aria-expanded={adding} onClick={() => setAdding(!adding)}>{adding ? 'Close' : 'New principle'}</button>
+        <MusicButton phone /><AccountLink phone />
+        <button aria-expanded={adding} aria-label={adding ? 'Close' : 'New principle'} onClick={() => setAdding(!adding)}>{adding ? 'Close' : <>New<span className="wide"> principle</span></>}</button>
       </div>
       {adding && <NewPrinciple />}
       {!adding && !q && !tag && !categoryId && <DailyQuote />}

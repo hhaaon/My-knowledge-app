@@ -39,7 +39,7 @@ class DailyController {
                 select :day, e.id from expression e left join daily_quote d on d.expression_id = e.id
                 where not exists (select from daily_quote where day = :day)
                 group by e.id order by max(d.day) nulls first, random() limit 1
-                on conflict (day) do nothing""").param("day", today).update();
+                on conflict do nothing""").param("day", today).update();
         return db.sql("""
                 select e.id as expression_id, e.text, n.id as person_id, n.name as person,
                        p.id as principle_id, p.title as principle

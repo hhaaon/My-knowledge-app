@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { accountHeader, reportLoggedOut } from '../api/account'
 
 /** A note the answer may point to: a principle in the library, or a page on the internet. */
 export type Note = { number: number; principleId: number | null; title: string; text: string; url: string | null }
@@ -69,9 +70,10 @@ export async function ask(question: string, internet: boolean) {
   }
   try {
     const response = await fetch('/api/advice', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: control.signal,
+      method: 'POST', headers: { ...accountHeader(), 'Content-Type': 'application/json' }, signal: control.signal,
       body: JSON.stringify({ question, earlier, internet }),
     })
+    if (response.status === 401) reportLoggedOut()
     if (!response.ok || !response.body) {
       return fail(`No answer (${response.status}). Is the app running on your PC?`)
     }

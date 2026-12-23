@@ -16,7 +16,7 @@ import com.knowledge.app.model.LocalModel;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** The meaning of the library's texts as numbers. Kept in the database, because making them takes minutes in a large library. */
+/** The meaning of everybody's texts as numbers. Kept in the database, because making them takes minutes in a large library. */
 @Component
 public class TextVectors {
     private static final int BATCH = 16;

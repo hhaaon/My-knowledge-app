@@ -1,5 +1,5 @@
 server:
-  address: 127.0.0.1   # no login, so never listen on the network
+  address: 127.0.0.1   # Tailscale adds the encryption, so never listen on the network
   port: 8080
 spring:
   mvc:
@@ -30,11 +30,12 @@ logging:
     org.apache.fontbox: error
 knowledge:
   allowed-host: ${KNOWLEDGE_ALLOWED_HOST:}   # set by start.ps1 to the Tailscale name of this PC
+  reset-owner-password: ${KNOWLEDGE_RESET_PASSWORD:false}   # set by "start.cmd -ResetPassword"
   # Web addresses of other apps whose pages may add ideas to the inbox, separated by commas, such as
   # http://localhost:3000. Apps that send from their own server need no entry. See docs/api.md.
   connected-apps: ${KNOWLEDGE_CONNECTED_APPS:}
   speech:   # reading aloud; without a key the browser's own free voice is used
-    elevenlabs-key: ${ELEVENLABS_API_KEY:}   # optional and private: set it in application-local.yml
+    elevenlabs-key: ${ELEVENLABS_API_KEY:}   # optional and private, used only by the owner: set it in application-local.yml
     url: https://api.elevenlabs.io
     voice: JBFqnCBsd6RMkjVDRZzb   # George, a warm storyteller
     model: eleven_v4_turbo   # half the price of eleven_v4; also reads Vietnamese
