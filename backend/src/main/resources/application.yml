@@ -26,6 +26,9 @@ spring:
           no-cache: true   # check for a newer version on every load
 knowledge:
   allowed-host: ${KNOWLEDGE_ALLOWED_HOST:}   # set by start.ps1 to the Tailscale name of this PC
+  # Web addresses of other apps whose pages may add ideas to the inbox, separated by commas, such as
+  # http://localhost:3000. Apps that send from their own server need no entry. See docs/api.md.
+  connected-apps: ${KNOWLEDGE_CONNECTED_APPS:}
   speech:   # reading aloud; without a key the browser's own free voice is used
     elevenlabs-key: ${ELEVENLABS_API_KEY:}   # optional and private: set it in application-local.yml
     url: https://api.elevenlabs.io

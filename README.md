@@ -19,6 +19,7 @@ It runs on your own computer, works on your iPhone over a private connection, an
 - **Help with wording.** Turn a quote into a short, clear principle, with a suggested category and tags. Tuned for English and Vietnamese.
 - **Research on people.** Look up who said it on Wikipedia, with key points that are each backed by a sentence from the article.
 - **A picture for each idea**, drawn by an image model on your own graphics card.
+- **Open to your other apps.** A book reader, for example, can [send ideas](docs/api.md) with the book, author and page.
 - **Extras.** A quote of the day, reading aloud, and calm piano music.
 
 The app suggests and you decide: AI suggestions are never saved to your ideas or connections without your approval.
@@ -97,7 +98,7 @@ cd frontend; npm run build; npm run lint
 |---|---|
 | `backend/` | REST API, organized by feature, and the database migrations |
 | `frontend/` | The web app, which can be installed on the iPhone |
-| `docs/` | User guide and [third-party licences](docs/third-party.md) |
+| `docs/` | User guide, [API for other apps](docs/api.md) and [third-party licences](docs/third-party.md) |
 
 ## Status
 

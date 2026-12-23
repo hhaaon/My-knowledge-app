@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 /** The "local" profile supplies the password. What is set here always wins over it, so no real key is ever used. */
 @SpringBootTest(properties = {
         "spring.datasource.url=${KNOWLEDGE_TEST_DB_URL:jdbc:postgresql://localhost:5433/knowledge_test}",
-        "knowledge.allowed-host=pc.example.ts.net",
+        "knowledge.allowed-host=pc.example.ts.net", "knowledge.connected-apps=http://localhost:3000",
         "knowledge.speech.elevenlabs-key=test", "knowledge.speech.url=http://127.0.0.1:1",
         "knowledge.speech.recordings=target/test-recordings",
         "knowledge.model.url=http://127.0.0.1:1", "knowledge.pictures.folder=target/no-pictures",
@@ -267,6 +267,34 @@ class ApiTest {
         int first = read(send(post("/api/inbox"), json), "$.id");
         assertThat(read(send(post("/api/inbox"), json), "$.id")).isEqualTo(first);
         mvc.perform(get("/api/inbox")).andExpect(jsonPath("$", hasSize(1)));
+    }
+
+    @Test
+    void anotherAppCanSendWhatItKnowsAboutAnIdea() throws Exception {
+        int item = read(send(post("/api/inbox"), """
+                {"text": "The obstacle is the way.", "person": "Ann", "comment": "Like chapter 1", "locator": "p. 42",
+                 "source": {"type": "BOOK", "title": " Book A ", "url": "https://a.example/book"},
+                 "principle": {"title": "Use obstacles"}}""").andExpect(status().isCreated()), "$.id");
+        mvc.perform(get("/api/inbox/" + item)).andExpect(jsonPath("$.comment").value("Like chapter 1"))
+                .andExpect(jsonPath("$.locator").value("p. 42")).andExpect(jsonPath("$.source.title").value("Book A"))
+                .andExpect(jsonPath("$.source.type").value("BOOK")).andExpect(jsonPath("$.principle.title").value("Use obstacles"));
+        // Proposed only: nothing reaches the library before the user files it.
+        mvc.perform(get("/api/principles")).andExpect(jsonPath("$", hasSize(0)));
+        send(post("/api/inbox"), "{\"text\": \"x\", \"source\": {\"type\": \"BOOK\"}}").andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void onlyChosenAppsMaySendFromTheirPages() throws Exception {
+        String idea = "{\"text\": \"From a book app\"}";
+        send(post("/api/inbox").header("Origin", "http://localhost:3000"), idea).andExpect(status().isCreated())
+                .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:3000"));
+        send(post("/api/inbox").header("Origin", "https://evil.example"), idea).andExpect(status().isForbidden());
+        mvc.perform(get("/api/inbox").header("Origin", "http://localhost:3000")).andExpect(status().isForbidden());
+        mvc.perform(get("/api/principles").header("Origin", "http://localhost:3000"))
+                .andExpect(header().doesNotExist("Access-Control-Allow-Origin"));
+        // The phone's own page, whose HTTPS arrives here as HTTP.
+        send(post("/api/inbox").header("Origin", "https://pc.example.ts.net")
+                .with(r -> { r.setServerName("pc.example.ts.net"); return r; }), idea).andExpect(status().isCreated());
     }
 
     @Test

@@ -31,7 +31,7 @@ export function InboxPage() {
           <li key={i.id} className="card">
             <p className="clamp pre captured">{i.text}</p>
             <p className="muted">
-              {[new Date(i.createdAt).toLocaleDateString(), i.person, i.url, i.originPath].filter(Boolean).join(' · ')}
+              {[new Date(i.createdAt).toLocaleDateString(), i.person, i.source?.title, i.locator, i.url, i.originPath].filter(Boolean).join(' · ')}
             </p>
             <div className="row">
               {status === 'OPEN' ? (

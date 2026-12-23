@@ -12,7 +12,9 @@ import com.knowledge.app.expression.ExpressionService;
 import com.knowledge.app.principle.Principle;
 import com.knowledge.app.principle.PrincipleInput;
 import com.knowledge.app.principle.PrincipleService;
+import com.knowledge.app.source.SourceData;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import org.springframework.http.HttpStatus;
@@ -29,14 +31,17 @@ class InboxController {
     /** A link alone is enough, which is what sharing from a phone sends. */
     record CaptureInput(String text,
                         @Pattern(regexp = Text.WEB_URL, message = Text.WEB_URL_MESSAGE) String url,
-                        String person, UUID clientId) {}
+                        String person, UUID clientId, String comment, @Valid SourceData source, String locator,
+                        @Valid Proposal principle) {}
+    /** A principle the sending app proposes. The user still decides when filing. */
+    record Proposal(@NotBlank String title, String statement) {}
     record StatusInput(@NotNull InboxStatus status) {}
     /** Exactly one of principleId and newPrinciple is given. No markDone means the item stays open. */
     record FileInput(Long principleId, @Valid PrincipleInput newPrinciple, @NotNull @Valid ExpressionInput expression,
                      Boolean markDone) {}
     record Filed(Long principleId, String title) {}
     record ItemView(Long id, String text, String url, String person, InboxStatus status, String originPath,
-                    Instant createdAt) {}
+                    Instant createdAt, String comment, SourceData source, String locator, Proposal principle) {}
 
     private final InboxRepository inbox;
     private final PrincipleService principles;
@@ -70,8 +75,13 @@ class InboxController {
         // A pasted link on its own is also the source.
         String link = url == null && text.matches("(?i)https?://\\S+") ? text : url;
         InboxItem item = (input.clientId() == null ? Optional.<InboxItem>empty() : inbox.findByClientId(input.clientId()))
-                .orElseGet(() -> inbox.save(
-                        new InboxItem(text, link, Text.blankToNull(input.person()), input.clientId())));
+                .orElseGet(() -> {
+                    var created = new InboxItem(text, link, Text.blankToNull(input.person()), input.clientId());
+                    Proposal idea = input.principle();
+                    created.describe(Text.blankToNull(input.comment()), input.source(), Text.blankToNull(input.locator()),
+                            idea == null ? null : idea.title().strip(), idea == null ? null : Text.nullToEmpty(idea.statement()));
+                    return inbox.save(created);
+                });
         return view(item, item.getText());
     }
 
@@ -107,6 +117,7 @@ class InboxController {
 
     private static ItemView view(InboxItem i, String text) {
         return new ItemView(i.getId(), text, i.getUrl(), i.getPersonName(), i.getStatus(), i.getOriginPath(),
-                i.getCreatedAt());
+                i.getCreatedAt(), i.getComment(), i.getSource(), i.getLocator(),
+                i.getPrincipleTitle() == null ? null : new Proposal(i.getPrincipleTitle(), i.getPrincipleStatement()));
     }
 }

@@ -45,6 +45,11 @@ export type InboxItem = {
   status: InboxStatus
   originPath: string | null
   createdAt: string
+  /** Sent along by another app, such as a book reader. */
+  comment: string | null
+  source: Source | null
+  locator: string | null
+  principle: { title: string; statement: string } | null
 }
 export type PrincipleInput = { title: string; statement: string; category: string; tags: string[] }
 /** The version is part of the picture's address and changes with every new one. */

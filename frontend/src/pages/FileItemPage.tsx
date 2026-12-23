@@ -22,11 +22,12 @@ function FileItem({ item }: { item: InboxItem }) {
   const original = useRef<HTMLTextAreaElement>(null)
   const [target, setTarget] = useState<{ id: number; title: string } | 'new' | null>(null)
   const [search, setSearch] = useState('')
-  const [principle, setPrinciple] = useState(principleDraft())
+  const [principle, setPrinciple] = useState({ ...principleDraft(), ...item.principle })
   const [expression, setExpression] = useState({
-    ...expressionDraft({ text: item.text, person: item.person }),
-    sourceUrl: item.url ?? '',
-    sourceType: guessSourceType(item.url),
+    ...expressionDraft({
+      text: item.text, person: item.person, comment: item.comment, source: item.source, locator: item.locator,
+    }),
+    ...(!item.source && { sourceUrl: item.url ?? '', sourceType: guessSourceType(item.url) }),
   })
 
   const open = useQuery({ queryKey: ['inbox', 'OPEN'], queryFn: () => get<InboxItem[]>('/inbox?status=OPEN') })
@@ -86,6 +87,7 @@ function FileItem({ item }: { item: InboxItem }) {
           <h2>Which principle is it?</h2>
           {target === null ? (
             <>
+              {item.principle && <p>Proposed: <strong>{item.principle.title}</strong>. Check first if you already have it.</p>}
               <input type="search" aria-label="Search principles" placeholder="Search your principles"
                 value={search} onChange={(e) => setSearch(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} />

@@ -13,6 +13,7 @@ How to set up the app and use each feature. For an overview, see the [README](..
 - [Connect principles](#connect-principles)
 - [Listen](#listen)
 - [Research people](#research-people)
+- [Connect another app](#connect-another-app)
 - [Back up](#back-up)
 
 ## One-time setup
@@ -171,6 +172,10 @@ ollama pull gemma4:e4b
 Without Ollama you still get everything except the key points. Each point is shown with the sentence it is based on, and the app drops any point whose sentence is not in the article. The model can still word a point badly, so read the sentence too.
 
 **Privacy.** Only the person's name and the article you choose are sent to Wikipedia and Wikiquote. Your quotes and notes stay on your PC.
+
+## Connect another app
+
+Another app of yours, such as a book reader, can send ideas to the Inbox with the book, author, page and your note. See [Sending ideas from another app](api.md).
 
 ## Back up
 
