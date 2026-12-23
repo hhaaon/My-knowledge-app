@@ -20,6 +20,7 @@ import com.knowledge.app.document.DocumentReader.Content;
 import com.knowledge.app.document.DocumentReader.UnreadableException;
 import com.knowledge.app.document.IdeaFinder.Found;
 import com.knowledge.app.document.IdeaFinder.Ranking;
+import com.knowledge.app.document.Section.Surroundings;
 import com.knowledge.app.model.LocalModel.ModelException;
 import com.knowledge.app.source.SourceType;
 import jakarta.annotation.PreDestroy;
@@ -42,21 +43,24 @@ class DocumentService {
     record Overview(long id, String title, String author, SourceType type, String status, int sections, int read,
                     int failed, int ideas, int kept, Instant createdAt) {}
     /** @param main its place among the main ideas, or null
-     *  @param sameAs the earlier idea that says the same, or null */
+     *  @param sameAs the earlier idea that says the same, or null
+     *  @param inText whether the passage can be shown where it stands; earlier versions did not keep the text */
     record Idea(long id, String title, String statement, String passage, String locator, Integer main, Long sameAs,
-                boolean kept) {}
+                boolean kept, boolean inText) {}
     /** @param problem why reading is paused, or null
      *  @param minutesLeft null until it is known */
     record Detail(Overview document, List<Idea> ideas, String problem, Integer minutesLeft) {}
     private record Waiting(long documentId, int number, String text, int[] offsets, String[] labels) {}
     private record Wording(long id, String text) {}
+    private record Place(String previous, String text, String next, int startsAt, int endsAt) {}
 
     static final long MAX_FILE = 300_000_000;
     private static final Logger log = LoggerFactory.getLogger(DocumentService.class);
     private static final Duration PAUSE = Duration.ofMinutes(1);
     private static final String OVERVIEW = """
             select d.id, d.title, d.author, d.type, d.status, d.sections, d.created_at,
-                   d.sections - (select count(*) from document_section s where s.document_id = d.id and not s.failed) as read,
+                   d.sections - (select count(*) from document_section s
+                                 where s.document_id = d.id and not s.read and not s.failed) as read,
                    (select count(*) from document_section s where s.document_id = d.id and s.failed) as failed,
                    (select count(*) from document_idea i where i.document_id = d.id and i.same_as is null) as ideas,
                    (select count(*) from document_idea i where i.document_id = d.id and i.kept) as kept
@@ -85,14 +89,30 @@ class DocumentService {
         Overview document = db.sql(OVERVIEW + " where d.id = :id").param("id", id).query(Overview.class).optional()
                 .orElseThrow(() -> new NotFoundException("Document", id));
         List<Idea> ideas = db.sql("""
-                select id, title, statement, passage, locator, main_rank as main, same_as, kept
+                select id, title, statement, passage, locator, main_rank as main, same_as, kept, starts_at is not null as in_text
                 from document_idea where document_id = :id order by section, id""").param("id", id).query(Idea.class).list();
         boolean reading = document.status().equals("READING");
         // Documents are read in turn, so the earlier ones come first.
         int before = !reading || secondsPerSection == 0 ? 0 : db.sql(
-                "select count(*) from document_section where not failed and document_id <= :id").param("id", id).query(Integer.class).single();
+                "select count(*) from document_section where not read and not failed and document_id <= :id")
+                .param("id", id).query(Integer.class).single();
         return new Detail(document, ideas, reading ? problem : null,
                 before == 0 ? null : (int) Math.ceil(before * secondsPerSection / 60));
+    }
+
+    /** What stands around the passage of an idea in the document. */
+    Surroundings surroundings(long id, long idea) {
+        // With the sections next to it, because a passage may be at the edge of its own.
+        Place place = db.sql("""
+                select coalesce(p.text, '') as previous, s.text, coalesce(n.text, '') as next, i.starts_at, i.ends_at
+                from document_idea i join document_section s on s.document_id = i.document_id and s.number = i.section
+                left join document_section p on p.document_id = i.document_id and p.number = i.section - 1
+                left join document_section n on n.document_id = i.document_id and n.number = i.section + 1
+                where i.id = :idea and i.document_id = :id and i.starts_at is not null""")
+                .param("idea", idea).param("id", id).query(Place.class).optional()
+                .orElseThrow(() -> new NotFoundException("Passage", idea));
+        int before = place.previous().length();
+        return Section.around(place.previous() + place.text() + place.next(), before + place.startsAt(), before + place.endsAt());
     }
 
     /** Takes the text out at once, so that a file that cannot be read is reported while the user is still there. */
@@ -196,7 +216,7 @@ class DocumentService {
         if (next.isEmpty()) return false;
         db.sql("""
                 select document_id, number, text, offsets, labels from document_section
-                where document_id = :id and not failed order by number limit 1""").param("id", next.get())
+                where document_id = :id and not read and not failed order by number limit 1""").param("id", next.get())
                 .query((row, n) -> new Waiting(row.getLong(1), row.getInt(2), row.getString(3),
                         ints((Integer[]) row.getArray(4).getArray()), (String[]) row.getArray(5).getArray())).optional()
                 .ifPresentOrElse(this::read, () -> finish(next.get()));
@@ -225,16 +245,17 @@ class DocumentService {
 
     private void save(Waiting w, List<Found> found) {
         transaction.executeWithoutResult(status -> {
-            int still = db.sql("delete from document_section where document_id = :id and number = :number")
+            int still = db.sql("update document_section set read = true where document_id = :id and number = :number")
                     .param("id", w.documentId()).param("number", w.number()).update();
             if (still == 0) return;   // the document was deleted in the meantime
             for (Found f : found) {
                 db.sql("""
-                        insert into document_idea (document_id, title, statement, passage, locator, section)
-                        values (:id, :title, :statement, :passage, :locator, :section)""")
+                        insert into document_idea (document_id, title, statement, passage, locator, section, starts_at, ends_at)
+                        values (:id, :title, :statement, :passage, :locator, :section, :start, :end)""")
                         .param("id", w.documentId()).param("title", f.title()).param("statement", f.statement())
                         .param("passage", f.passage().text()).param("locator", f.passage().locator())
-                        .param("section", w.number()).update();
+                        .param("section", w.number())
+                        .param("start", f.passage().start()).param("end", f.passage().end()).update();
             }
         });
     }
@@ -268,7 +289,7 @@ class DocumentService {
             // Not if the user asked in the meantime to try failed sections again.
             db.sql("""
                     update document set status = 'DONE' where id = :id
-                      and not exists (select from document_section where document_id = :id and not failed)""")
+                      and not exists (select from document_section where document_id = :id and not read and not failed)""")
                     .param("id", id).update();
         });
     }

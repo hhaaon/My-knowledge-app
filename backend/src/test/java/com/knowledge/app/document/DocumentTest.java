@@ -64,8 +64,6 @@ class DocumentTest {
         // doAnswer, because when() would call a model that still throws.
         doAnswer(call -> json.readValue(ideas, call.<Class<?>>getArgument(3)))
                 .when(model).ask(contains("pick out the principles"), any(), any(), any(), anyDouble(), anyInt());
-        doAnswer(call -> json.readValue("{\"numbers\": [2, 9, 2, 1]}", call.<Class<?>>getArgument(3)))
-                .when(model).ask(contains("numbered list"), any(), any(), any(), anyDouble(), anyInt());
     }
 
     private static MockHttpServletRequestBuilder upload(String name, String text) {
@@ -98,11 +96,13 @@ class DocumentTest {
         assertThat(JsonPath.<Integer>read(detail, "$.document.ideas")).isEqualTo(2);
         assertThat(JsonPath.<List<String>>read(detail, "$.ideas[*].title"))
                 .containsExactly("Small steps add up", "Steps add up", "Rest while working");
-        assertThat(JsonPath.<List<Integer>>read(detail, "$.ideas[*].main")).containsExactly(2, null, 1);
+        assertThat(JsonPath.<List<Integer>>read(detail, "$.ideas[*].main")).containsExactly(1, null, 2);
         List<Integer> ids = JsonPath.read(detail, "$.ideas[*].id");
         assertThat(JsonPath.<Integer>read(detail, "$.ideas[1].sameAs")).isEqualTo(ids.getFirst());
-        assertThat(db.queryForObject("select count(*) from document_section", Long.class)).isZero();
+        assertThat(JsonPath.<Integer>read(detail, "$.document.read")).isOne();
         assertThat(db.queryForObject("select count(*) from inbox_item", Long.class)).isZero();
+        mvc.perform(get("/api/documents/" + id + "/ideas/" + ids.getLast() + "/text"))
+                .andExpect(jsonPath("$.before").value(STEPS + " ")).andExpect(jsonPath("$.after").value(""));
 
         mvc.perform(put("/api/documents/" + id).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"title\": \"Good habits\", \"author\": \"Ann\", \"type\": \"BOOK\"}")).andExpect(status().isNoContent());
@@ -117,7 +117,35 @@ class DocumentTest {
 
         mvc.perform(delete("/api/documents/" + id)).andExpect(status().isNoContent());
         mvc.perform(get("/api/documents/" + id)).andExpect(status().isNotFound());
+        assertThat(db.queryForObject("select count(*) from document_section", Long.class)).isZero();
         assertThat(db.queryForObject("select count(*) from inbox_item", Long.class)).isOne();
+    }
+
+    @Test
+    void showsEachPassageWhereItStands() throws Exception {
+        answers("{\"principles\": [{\"title\": \"Small steps\", \"statement\": \"Repeat.\", \"passage\": \"" + STEPS + "\"}]}");
+        // Exactly so much text that the passage starts the second section, and what stands before it ends the first.
+        String other = "Something else is said here. ";
+        int id = add(other.repeat(206) + STEPS + " " + other.repeat(100));
+        while (service.readNext()) { }
+        assertThat(db.queryForList("select section from document_idea", Integer.class)).containsExactly(2);
+        assertThat(db.queryForList("select starts_at from document_idea", Integer.class)).containsExactly(0);
+
+        int idea = JsonPath.read(detail(id), "$.ideas[0].id");
+        assertThat(JsonPath.<Boolean>read(detail(id), "$.ideas[0].inText")).isTrue();
+        String place = "/api/documents/" + id + "/ideas/" + idea + "/text";
+        String around = mvc.perform(get(place)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String side = other.repeat(Section.AROUND / other.length());
+        assertThat(JsonPath.<String>read(around, "$.before")).isEqualTo(side);
+        assertThat(JsonPath.<String>read(around, "$.after")).isEqualTo(" " + side.strip());
+        mvc.perform(get("/api/documents/" + (id + 1) + "/ideas/" + idea + "/text")).andExpect(status().isNotFound());
+
+        // As left behind by earlier versions.
+        db.execute("update document_idea set starts_at = null, ends_at = null");
+        db.execute("delete from document_section");
+        assertThat(JsonPath.<Boolean>read(detail(id), "$.ideas[0].inText")).isFalse();
+        assertThat(JsonPath.<Integer>read(detail(id), "$.document.read")).isEqualTo(2);
+        mvc.perform(get(place)).andExpect(status().isNotFound());
     }
 
     @Test

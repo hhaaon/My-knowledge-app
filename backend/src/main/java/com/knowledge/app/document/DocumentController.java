@@ -7,6 +7,7 @@ import java.util.List;
 import com.knowledge.app.document.DocumentReader.UnreadableException;
 import com.knowledge.app.document.DocumentService.Detail;
 import com.knowledge.app.document.DocumentService.Overview;
+import com.knowledge.app.document.Section.Surroundings;
 import com.knowledge.app.source.SourceType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
@@ -40,6 +41,12 @@ class DocumentController {
     @GetMapping("/{id}")
     Detail get(@PathVariable long id) {
         return service.get(id);
+    }
+
+    /** For checking an idea against the document. */
+    @GetMapping("/{id}/ideas/{idea}/text")
+    Surroundings surroundings(@PathVariable long id, @PathVariable long idea) {
+        return service.surroundings(id, idea);
     }
 
     /**

@@ -32,7 +32,7 @@ function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detai
   const list = (shown: DocumentIdea[]) => (
     <ul className="list">
       {shown.map((i) => (
-        <Idea key={i.id} idea={i} again={ideas.filter((o) => o.sameAs === i.id)} chosen={chosen.has(i.id)} onChoose={(on) => {
+        <Idea key={i.id} documentId={d.id} idea={i} again={ideas.filter((o) => o.sameAs === i.id)} chosen={chosen.has(i.id)} onChoose={(on) => {
           const next = new Set(chosen)
           if (on) next.add(i.id)
           else next.delete(i.id)
@@ -92,7 +92,7 @@ function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detai
       <p>
         <button className="quiet" onClick={async () => {
           if (await ask({
-            title: 'Remove this document?', text: 'Its list of ideas goes too. What you sent to the inbox is kept.',
+            title: 'Remove this document?', text: 'Its text and its list of ideas go too. What you sent to the inbox is kept.',
             action: 'Remove', danger: true,
           })) remove.mutate(undefined)
         }}>Remove document</button>
@@ -128,8 +128,8 @@ function About({ document: d }: { document: DocumentSummary }) {
   )
 }
 
-function Idea({ idea: i, again, chosen, onChoose }: {
-  idea: DocumentIdea; again: DocumentIdea[]; chosen: boolean; onChoose: (on: boolean) => void
+function Idea({ documentId, idea: i, again, chosen, onChoose }: {
+  documentId: number; idea: DocumentIdea; again: DocumentIdea[]; chosen: boolean; onChoose: (on: boolean) => void
 }) {
   return (
     <li className="card idea">
@@ -137,15 +137,39 @@ function Idea({ idea: i, again, chosen, onChoose }: {
       <div>
         <h3><label htmlFor={`idea-${i.id}`}>{i.title}</label></h3>
         <p>{i.statement}</p>
-        <blockquote>{i.passage}</blockquote>
-        <p className="muted">{[i.locator, i.kept && 'Sent to the inbox'].filter(Boolean).join(' · ')}</p>
+        <Passage documentId={documentId} idea={i} />
+        {i.kept && <p className="muted">Sent to the inbox</p>}
         {again.length > 0 && (
           <details className="muted">
             <summary>Said again {again.length === 1 ? 'once' : `${again.length} times`}</summary>
-            {again.map((o) => <div key={o.id}><blockquote>{o.passage}</blockquote>{o.locator}</div>)}
+            {again.map((o) => <Passage key={o.id} documentId={documentId} idea={o} />)}
           </details>
         )}
       </div>
     </li>
+  )
+}
+
+/** The document's own words and where they stand, to check the idea against. */
+function Passage({ documentId, idea: i }: { documentId: number; idea: DocumentIdea }) {
+  const [open, setOpen] = useState(false)
+  const around = useQuery({
+    queryKey: ['document', documentId, 'text', i.id],
+    queryFn: () => get<{ before: string; after: string }>(`/documents/${documentId}/ideas/${i.id}/text`),
+    enabled: open,
+  })
+  const place = i.locator?.replace(/^PDF p\. (\d+)$/, 'PDF page $1')
+  return (
+    <>
+      <blockquote>{i.passage}</blockquote>
+      {i.inText ? (
+        <details className="reference" onToggle={(e) => setOpen(e.currentTarget.open)}>
+          <summary>{place ? `${place} · see it in the text` : 'See it in the text'}</summary>
+          {around.data
+            ? <p className="around">{around.data.before}<mark>{i.passage}</mark>{around.data.after}</p>
+            : around.error ? <ErrorNote error={around.error} /> : <p>Loading…</p>}
+        </details>
+      ) : place && <p className="muted">{place}</p>}
+    </>
   )
 }

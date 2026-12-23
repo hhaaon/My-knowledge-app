@@ -8,6 +8,7 @@ import java.util.stream.IntStream;
 
 import com.knowledge.app.document.DocumentReader.Part;
 import com.knowledge.app.document.Section.Passage;
+import com.knowledge.app.document.Section.Surroundings;
 import org.junit.jupiter.api.Test;
 
 class SectionTest {
@@ -17,14 +18,36 @@ class SectionTest {
 
     @Test
     void quotesTheDocumentAndNotTheModel() {
-        assertThat(PAGES.find("small steps add up when you repeat them every day"))
-                .contains(new Passage("Small steps add up when you repeat them every day.", "PDF p. 1"));
+        assertFound(PAGES, "small steps add up when you repeat them every day", "Small steps add up when you repeat them every day.", "PDF p. 1");
         // One word changed and one left out.
-        assertThat(PAGES.find("He said: Rest is a part of work, not a reward for it."))
-                .contains(new Passage("He said: “Rest is part of the work, not a reward for it.”", "PDF p. 2"));
+        assertFound(PAGES, "He said: Rest is a part of work, not a reward for it.", "He said: “Rest is part of the work, not a reward for it.”", "PDF p. 2");
         assertThat(PAGES.find("Never give up on the things that you believe in.")).isEmpty();
         assertThat(PAGES.find("Rain fell.")).isEmpty();
         assertThat(PAGES.find(null)).isEmpty();
+    }
+
+    private static void assertFound(Section section, String copied, String text, String locator) {
+        assertThat(section.find(copied)).hasValueSatisfying(p -> {
+            assertThat(p.text()).isEqualTo(text);
+            assertThat(p.locator()).isEqualTo(locator);
+            assertThat(section.text().substring(p.start(), p.end())).isEqualTo(text);
+        });
+    }
+
+    @Test
+    void showsWholeSentencesAroundAPassage() {
+        String other = "Something else is said here. ", text = other.repeat(100) + "This one matters. " + other.repeat(100);
+        int start = text.indexOf("This"), end = start + "This one matters.".length();
+        Surroundings s = Section.around(text, start, end);
+        assertThat(s.before()).startsWith("Something").endsWith("here. ").hasSizeBetween(Section.AROUND - 60, Section.AROUND);
+        assertThat(s.after()).startsWith(" Something").endsWith("here.").hasSizeBetween(Section.AROUND - 60, Section.AROUND);
+
+        assertThat(Section.around("One. Two. Three.", 5, 9)).isEqualTo(new Surroundings("One. ", " Three."));
+        assertThat(Section.around("Two.", 0, 4)).isEqualTo(new Surroundings("", ""));
+        // No sentences at all.
+        Surroundings cut = Section.around("x".repeat(3000), 1000, 1100);
+        assertThat(cut.before()).hasSize(Section.AROUND);
+        assertThat(cut.after()).hasSize(Section.AROUND);
     }
 
     @Test
@@ -45,7 +68,7 @@ class SectionTest {
         for (int p = 1; p <= 30; p++) {
             String sentence = "Page " + p + " sentence 20 says something.";
             assertThat(sections.stream().flatMap(s -> s.find(sentence).stream()).filter(f -> f.text().equals(sentence)))
-                    .containsExactly(new Passage(sentence, "PDF p. " + p));
+                    .extracting(Passage::locator).containsExactly("PDF p. " + p);
         }
         assertThat(Section.split(List.of(new Part(null, "x".repeat(20_000))))).hasSizeGreaterThan(2);
     }

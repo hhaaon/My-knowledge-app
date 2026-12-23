@@ -77,6 +77,8 @@ export type DocumentIdea = {
   /** The earlier idea that says the same. */
   sameAs: number | null
   kept: boolean
+  /** Whether the passage can be shown where it stands. Earlier versions did not keep the text. */
+  inText: boolean
 }
 export type DocumentDetail = {
   document: DocumentSummary

@@ -12,12 +12,16 @@ import com.knowledge.app.document.DocumentReader.Part;
  * @param labels what those are called, with null for unnamed ones
  */
 record Section(String text, int[] offsets, String[] labels) {
-    /** @param locator the page or chapter it starts on, or null */
-    record Passage(String text, String locator) {}
+    /** @param locator the page or chapter it starts on, or null
+     *  @param start where it is in the text of the section */
+    record Passage(String text, String locator, int start, int end) {}
+    record Surroundings(String before, String after) {}
     private record Token(String word, int start, int end) {}
 
     /** Leaves room for the instructions and the answer; Vietnamese takes about twice the room of English. */
     static final int LENGTH = 6000;
+    /** How much to show on each side of a passage: enough to judge it by, and on a phone it is still in view. */
+    static final int AROUND = 450;
     private static final int MIN_PASSAGE = 20;
     private static final int MAX_SENTENCES = 4;
     /** Below this, the words are too different to be a careless copy of the same passage. */
@@ -91,11 +95,22 @@ record Section(String text, int[] offsets, String[] labels) {
 
     /** With the punctuation around it. */
     private Passage passage(int start, int end) {
+        while (Character.isWhitespace(text.charAt(start))) start++;
+        while (Character.isWhitespace(text.charAt(end - 1))) end--;
         while (start > 0 && "\"“‘'([".indexOf(text.charAt(start - 1)) >= 0) start--;
         while (end < text.length() && ".,!?…\"”’')]".indexOf(text.charAt(end)) >= 0) end++;
         int mark = Arrays.binarySearch(offsets, start);
         String label = labels[mark >= 0 ? mark : -mark - 2];
-        return new Passage(text.substring(start, end).strip(), label.isEmpty() ? null : label);
+        return new Passage(text.substring(start, end), label.isEmpty() ? null : label, start, end);
+    }
+
+    /** What stands before and after a passage, in whole sentences where there are any. */
+    static Surroundings around(String text, int start, int end) {
+        int from = start <= AROUND ? 0 : SENTENCE_END.matcher(text).region(start - AROUND, start).results()
+                .mapToInt(MatchResult::end).filter(i -> i < start).findFirst().orElse(start - AROUND);
+        int to = text.length() - end <= AROUND ? text.length() : SENTENCE_END.matcher(text).region(end, end + AROUND).results()
+                .mapToInt(MatchResult::end).max().orElse(end + AROUND);
+        return new Surroundings(text.substring(from, start).stripLeading(), text.substring(end, to).stripTrailing());
     }
 
     /** 1 for the same words, 0 for none in common. */

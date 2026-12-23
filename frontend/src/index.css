@@ -272,6 +272,10 @@ progress { display: block; width: 100%; height: .5rem; margin: .75rem 0; accent-
 .selection { position: sticky; z-index: 1; bottom: 1rem; box-shadow: 0 6px 24px rgb(0 0 0 / .08); }
 summary { padding: .5rem 0; font-weight: 600; cursor: pointer; }
 .idea summary { padding: 0; font-weight: 400; }
+.idea .reference { margin: .5rem 0; }
+.idea .reference summary { padding: .2rem 0; font-size: .95rem; color: var(--accent); }
+.around { max-width: 42rem; padding: .9rem 1.1rem; border-radius: 8px; background: var(--tint); font-family: var(--reading); color: var(--muted); white-space: pre-line; overflow-wrap: anywhere; }
+.around mark { color: var(--ink); background: none; font-weight: 600; }
 @media (max-width: 56rem) { .selection { bottom: calc(env(safe-area-inset-bottom) + 4.5rem); } }
 
 /* Ask */
