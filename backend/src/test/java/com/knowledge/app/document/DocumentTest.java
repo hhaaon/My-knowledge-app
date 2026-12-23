@@ -206,6 +206,64 @@ class DocumentTest {
     }
 
     @Test
+    void readsOnlyTheChosenChaptersAndMoreLater() throws Exception {
+        answers("{\"principles\": [{\"title\": \"Small steps\", \"statement\": \"Repeat.\", \"passage\": \"" + STEPS + "\"}]}");
+        String filler = "Something else is said here. ".repeat(300);
+        String body = JsonPath.<Integer>read(mvc.perform(upload("Notes.md", "# One\n" + STEPS + " " + filler + "\n# Two\n" + STEPS + " " + filler
+                + "\n# Three\n" + REST + " " + filler)).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id").toString();
+        int id = Integer.parseInt(body);
+        while (service.readNext()) { }
+        String detail = detail(id);
+        assertThat(JsonPath.<String>read(detail, "$.document.status")).isEqualTo("CHOOSING");
+        assertThat(JsonPath.<String>read(detail, "$.contents")).isEqualTo("FILE");
+        assertThat(JsonPath.<List<String>>read(detail, "$.chapters[*].title")).containsExactly("One", "Two", "Three");
+        assertThat(JsonPath.<List<Integer>>read(detail, "$.ideas")).isEmpty();
+
+        read(id, "[]").andExpect(status().isBadRequest());
+        read(id, "[2]").andExpect(status().isAccepted());
+        while (service.readNext()) { }
+        detail = detail(id);
+        assertThat(JsonPath.<String>read(detail, "$.document.status")).isEqualTo("DONE");
+        assertThat(JsonPath.<List<String>>read(detail, "$.chapters[*].status")).containsExactly("OPEN", "DONE", "OPEN");
+        assertThat(JsonPath.<Integer>read(detail, "$.document.sections")).isEqualTo(JsonPath.<Integer>read(detail, "$.document.read")).isEqualTo(2);
+        assertThat(JsonPath.<Integer>read(detail, "$.ideas.length()")).isOne();
+
+        read(id, "null").andExpect(status().isAccepted());
+        while (service.readNext()) { }
+        detail = detail(id);
+        assertThat(JsonPath.<List<String>>read(detail, "$.chapters[*].status")).containsOnly("DONE");
+        assertThat(JsonPath.<Integer>read(detail, "$.ideas.length()")).isEqualTo(2);
+        read(id + 1, "null").andExpect(status().isNotFound());
+    }
+
+    @Test
+    void makesATableOfContentsUnlessTheUserDoesNotWait() throws Exception {
+        answers("{\"principles\": []}");
+        doAnswer(call -> json.readValue("{\"chapters\": [{\"start\": 1, \"title\": \"Beginnings\"}, {\"start\": 3, \"title\": \"Endings\"}]}",
+                call.<Class<?>>getArgument(3))).when(model).ask(contains("has no headings"), any(), any(), any(), anyDouble(), anyInt());
+        String text = "Something else is said here. ".repeat(900);
+        int id = add(text);
+        while (service.readNext()) { }
+        assertThat(JsonPath.<String>read(detail(id), "$.contents")).isEqualTo("MODEL");
+        assertThat(JsonPath.<List<String>>read(detail(id), "$.chapters[*].title")).containsExactly("Beginnings", "Endings");
+        assertThat(db.queryForObject("select string_agg(text, '' order by number) from document_section", String.class).strip()).isEqualTo(text.strip());
+
+        // Impatient, or without the model.
+        db.execute("truncate document cascade");
+        doThrow(new ModelException("Ollama is not running.", null)).when(model).ask(any(), any(), any(), any(), anyDouble(), anyInt());
+        int other = add(text);
+        assertThat(JsonPath.<String>read(detail(other), "$.document.status")).isEqualTo("PREPARING");
+        read(other, "[1]").andExpect(status().isConflict());
+        read(other, "null").andExpect(status().isAccepted());
+        assertThat(JsonPath.<String>read(detail(other), "$.document.status")).isEqualTo("READING");
+        assertThat(JsonPath.<Integer>read(detail(other), "$.document.sections")).isGreaterThan(3);
+    }
+
+    private org.springframework.test.web.servlet.ResultActions read(int id, String chapters) throws Exception {
+        return mvc.perform(post("/api/documents/" + id + "/read").contentType(MediaType.APPLICATION_JSON).content("{\"chapters\": " + chapters + "}"));
+    }
+
+    @Test
     void refusesOtherFilesAndFormsFromOtherWebsites() throws Exception {
         mvc.perform(upload("book.azw3", "x")).andExpect(status().isUnprocessableContent())
                 .andExpect(jsonPath("$.detail", containsString("EPUB")));

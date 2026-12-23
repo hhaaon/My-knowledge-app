@@ -12,7 +12,7 @@ export function DocumentsPage() {
   const documents = useQuery({
     queryKey: ['documents'],
     queryFn: () => get<DocumentSummary[]>('/documents'),
-    refetchInterval: (query) => (query.state.data?.some((d) => d.status === 'READING') ? 5000 : false),
+    refetchInterval: (query) => (query.state.data?.some((d) => d.status === 'READING' || d.status === 'PREPARING') ? 5000 : false),
   })
   const add = useChange(
     (file: File) => api<{ id: number }>('POST', `/documents?${new URLSearchParams({ name: file.name })}`, file, TEN_MINUTES),
@@ -25,8 +25,8 @@ export function DocumentsPage() {
         <button className="primary" disabled={add.isPending} onClick={() => picker.current!.click()}>Choose a file</button>
       </div>
       <p>
-        The app reads the whole file and lists the principles in it, each with the passage it comes from. You choose which
-        ones go to your <Link to="/inbox">Inbox</Link>. Everything stays on your PC.
+        Choose chapters or the whole file, and the app lists the principles in it, each with the passage it comes from. You
+        choose which ones go to your <Link to="/inbox">Inbox</Link>. Everything stays on your PC.
       </p>
       <p className="muted">PDF, EPUB, Word, text or Markdown. Scanned pages and Kindle files cannot be read.</p>
       <input ref={picker} type="file" hidden accept=".pdf,.epub,.docx,.txt,.md,.markdown" onChange={(e) => {
@@ -44,8 +44,10 @@ export function DocumentsPage() {
             <p className="muted">
               {[
                 d.author,
+                d.status === 'PREPARING' && 'Making a table of contents',
+                d.status === 'CHOOSING' && 'Waiting for you to choose chapters',
                 d.status === 'READING' && `Reading, ${Math.floor((d.read / d.sections) * 100)}%`,
-                `${d.ideas} ${d.ideas === 1 ? 'idea' : 'ideas'}`,
+                (d.status === 'READING' || d.status === 'DONE') && `${d.ideas} ${d.ideas === 1 ? 'idea' : 'ideas'}`,
                 d.kept > 0 && `${d.kept} sent to the inbox`,
               ].filter(Boolean).join(' · ')}
             </p>

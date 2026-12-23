@@ -16,11 +16,15 @@ import java.util.stream.IntStream;
 
 import com.knowledge.app.common.NotFoundException;
 import com.knowledge.app.common.Text;
+import com.knowledge.app.document.Chapters.Chapter;
+import com.knowledge.app.document.Chapters.Contents;
 import com.knowledge.app.document.DocumentReader.Content;
+import com.knowledge.app.document.DocumentReader.Mark;
 import com.knowledge.app.document.DocumentReader.UnreadableException;
 import com.knowledge.app.document.IdeaFinder.Found;
 import com.knowledge.app.document.IdeaFinder.Ranking;
 import com.knowledge.app.document.Section.Surroundings;
+import com.knowledge.app.document.Section.Whole;
 import com.knowledge.app.model.LocalModel.ModelException;
 import com.knowledge.app.source.SourceType;
 import jakarta.annotation.PreDestroy;
@@ -28,9 +32,11 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.server.ResponseStatusException;
 import tools.jackson.core.JacksonException;
 
 /**
@@ -49,7 +55,11 @@ class DocumentService {
                 boolean kept, boolean inText) {}
     /** @param problem why reading is paused, or null
      *  @param minutesLeft null until it is known */
-    record Detail(Overview document, List<Idea> ideas, String problem, Integer minutesLeft) {}
+    record Detail(Overview document, List<Idea> ideas, String problem, Integer minutesLeft, String contents,
+                  List<ChapterView> chapters) {}
+    /** @param place where it starts, such as a page, or null
+     *  @param status OPEN if it was not chosen, else READING or DONE */
+    record ChapterView(int number, String title, String place, String status) {}
     private record Waiting(long documentId, int number, String text, int[] offsets, String[] labels) {}
     private record Wording(long id, String text) {}
     private record Place(String previous, String text, String next, int startsAt, int endsAt) {}
@@ -60,7 +70,7 @@ class DocumentService {
     private static final String OVERVIEW = """
             select d.id, d.title, d.author, d.type, d.status, d.sections, d.created_at,
                    d.sections - (select count(*) from document_section s
-                                 where s.document_id = d.id and not s.read and not s.failed) as read,
+                                 where s.document_id = d.id and s.wanted and not s.read and not s.failed) as read,
                    (select count(*) from document_section s where s.document_id = d.id and s.failed) as failed,
                    (select count(*) from document_idea i where i.document_id = d.id and i.same_as is null) as ideas,
                    (select count(*) from document_idea i where i.document_id = d.id and i.kept) as kept
@@ -68,6 +78,7 @@ class DocumentService {
 
     private final JdbcClient db;
     private final IdeaFinder finder;
+    private final Chapters chapters;
     private final TransactionTemplate transaction;
     private final ScheduledExecutorService worker = Executors.newSingleThreadScheduledExecutor(
             Thread.ofPlatform().daemon().name("documents").factory());
@@ -75,9 +86,10 @@ class DocumentService {
     /** Average of the sections read lately; 0 before the first. */
     private volatile double secondsPerSection;
 
-    DocumentService(JdbcClient db, IdeaFinder finder, TransactionTemplate transaction) {
+    DocumentService(JdbcClient db, IdeaFinder finder, Chapters chapters, TransactionTemplate transaction) {
         this.db = db;
         this.finder = finder;
+        this.chapters = chapters;
         this.transaction = transaction;
     }
 
@@ -94,10 +106,20 @@ class DocumentService {
         boolean reading = document.status().equals("READING");
         // Documents are read in turn, so the earlier ones come first.
         int before = !reading || secondsPerSection == 0 ? 0 : db.sql(
-                "select count(*) from document_section where not read and not failed and document_id <= :id")
+                """
+                select count(*) from document_section s join document d on d.id = s.document_id
+                where d.status = 'READING' and s.wanted and not s.read and not s.failed and d.id <= :id""")
                 .param("id", id).query(Integer.class).single();
-        return new Detail(document, ideas, reading ? problem : null,
-                before == 0 ? null : (int) Math.ceil(before * secondsPerSection / 60));
+        List<ChapterView> chapters = db.sql("""
+                select c.number, c.title, nullif((array_agg(s.labels[1] order by s.number))[1], '') as place,
+                       case when not bool_or(s.wanted) then 'OPEN' when bool_and(s.read or s.failed) then 'DONE' else 'READING' end as status
+                from document_chapter c join document_section s on s.document_id = c.document_id and s.chapter = c.number
+                where c.document_id = :id group by c.number, c.title order by c.number""")
+                .param("id", id).query(ChapterView.class).list();
+        String contents = db.sql("select coalesce(contents, '') from document where id = :id").param("id", id)
+                .query(String.class).optional().filter(c -> !c.isEmpty()).orElse(null);
+        return new Detail(document, ideas, reading || document.status().equals("PREPARING") ? problem : null,
+                before == 0 ? null : (int) Math.ceil(before * secondsPerSection / 60), contents, chapters);
     }
 
     /** What stands around the passage of an idea in the document. */
@@ -133,25 +155,91 @@ class DocumentService {
         } finally {
             Files.deleteIfExists(copy);
         }
-        List<Section> sections = Section.split(content.parts());
+        Whole whole = Section.join(content.parts());
+        int length = whole.text().length();
+        // A short document is read at once. There is nothing to choose.
+        List<Chapter> fromFile = content.isLong() ? Chapters.tidy(chapters(whole, content.chapters()), length, false) : List.of();
+        List<Chapter> known = fromFile.isEmpty() ? Chapters.fromContentsPage(chapters(whole, content.lines()), length) : fromFile;
+        String state = !content.isLong() ? "READING" : known.isEmpty() ? "PREPARING" : "CHOOSING";
         long id = transaction.execute(status -> {
             long document = db.sql("""
                     insert into document (title, author, type, status, sections)
-                    values (:title, :author, 'BOOK', 'READING', :sections) returning id""")
-                    .param("title", content.title()).param("author", content.author()).param("sections", sections.size())
+                    values (:title, :author, 'BOOK', :status, 0) returning id""")
+                    .param("title", content.title()).param("author", content.author()).param("status", state)
                     .query(Long.class).single();
-            for (int i = 0; i < sections.size(); i++) {
-                Section s = sections.get(i);
-                db.sql("""
-                        insert into document_section (document_id, number, text, offsets, labels)
-                        values (:document, :number, :text, :offsets, :labels)""")
-                        .param("document", document).param("number", i + 1).param("text", s.text())
-                        .param("offsets", s.offsets()).param("labels", s.labels()).update();
+            if (known.isEmpty()) {
+                addSections(document, 0, null, Section.split(content.parts()));
+                db.sql("update document set sections = (select count(*) from document_section where document_id = :id) where id = :id")
+                        .param("id", document).update();
+            } else {
+                saveChapters(document, whole, new Contents(fromFile.isEmpty() ? "HEADINGS" : "FILE", known));
+            }
+            if (state.equals("PREPARING")) {
+                for (Chapter h : chapters(whole, content.headings())) {
+                    db.sql("insert into document_heading values (:id, :position, :title) on conflict do nothing")
+                            .param("id", document).param("position", h.start()).param("title", h.title()).update();
+                }
             }
             return document;
         });
         wake();
         return id;
+    }
+
+    private static List<Chapter> chapters(Whole whole, List<Mark> marks) {
+        return marks.stream().map(m -> new Chapter(whole.parts()[m.part()] + m.offset(), m.title())).toList();
+    }
+
+    /** Splits the text again, so that every section belongs to one chapter, and waits for the user to choose. */
+    private void saveChapters(long id, Whole whole, Contents contents) {
+        db.sql("delete from document_section where document_id = :id").param("id", id).update();
+        db.sql("delete from document_heading where document_id = :id").param("id", id).update();
+        db.sql("update document set status = 'CHOOSING', contents = :from, sections = 0 where id = :id")
+                .param("from", contents.from()).param("id", id).update();
+        List<List<Section>> sections = Section.split(whole, contents.chapters());
+        int before = 0;
+        for (int i = 0; i < sections.size(); i++) {
+            db.sql("insert into document_chapter (document_id, number, title) values (:id, :number, :title)")
+                    .param("id", id).param("number", i + 1).param("title", contents.chapters().get(i).title()).update();
+            addSections(id, before, i + 1, sections.get(i));
+            before += sections.get(i).size();
+        }
+    }
+
+    /** @param chapter null in a document without chapters, all of which is read */
+    private void addSections(long document, int before, Integer chapter, List<Section> sections) {
+        for (int i = 0; i < sections.size(); i++) {
+            Section s = sections.get(i);
+            db.sql("""
+                    insert into document_section (document_id, number, text, offsets, labels, chapter, wanted)
+                    values (:document, :number, :text, :offsets, :labels, :chapter, :wanted)""")
+                    .param("document", document).param("number", before + i + 1).param("text", s.text())
+                    .param("offsets", s.offsets()).param("labels", s.labels()).param("chapter", chapter)
+                    .param("wanted", chapter == null).update();
+        }
+    }
+
+    /**
+     * Starts reading chapters. More can be added at any time.
+     * @param numbers null for the whole document, which need not wait for the table of contents
+     */
+    void choose(long id, List<Integer> numbers) {
+        transaction.executeWithoutResult(status -> {
+            String state = db.sql("select status from document where id = :id for update").param("id", id)
+                    .query(String.class).optional().orElseThrow(() -> new NotFoundException("Document", id));
+            if (numbers != null && state.equals("PREPARING")) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "The table of contents is not ready yet");
+            }
+            db.sql("update document_section set wanted = true where document_id = :id and (:all or chapter in (:numbers))")
+                    .param("id", id).param("all", numbers == null).param("numbers", numbers == null ? List.of(0) : numbers).update();
+            db.sql("""
+                    update document set status = 'READING',
+                        sections = (select count(*) from document_section where document_id = :id and wanted)
+                    where id = :id and exists (select from document_section
+                                               where document_id = :id and wanted and not read and not failed)""")
+                    .param("id", id).update();
+        });
+        wake();
     }
 
     void describe(long id, String title, String author, SourceType type) {
@@ -209,18 +297,49 @@ class DocumentService {
         }
     }
 
-    /** Reads one section or finishes one document. Returns false if there is nothing to do. */
+    /** Makes one table of contents, reads one section or finishes one document. Returns false if there is nothing to do. */
     synchronized boolean readNext() {
+        // First, because the user is waiting for it.
+        Optional<Long> unprepared = db.sql("select id from document where status = 'PREPARING' order by id limit 1")
+                .query(Long.class).optional();
+        if (unprepared.isPresent()) {
+            prepare(unprepared.get());
+            return true;
+        }
         Optional<Long> next = db.sql("select id from document where status = 'READING' order by id limit 1")
                 .query(Long.class).optional();
         if (next.isEmpty()) return false;
         db.sql("""
                 select document_id, number, text, offsets, labels from document_section
-                where document_id = :id and not read and not failed order by number limit 1""").param("id", next.get())
+                where document_id = :id and wanted and not read and not failed order by number limit 1""").param("id", next.get())
                 .query((row, n) -> new Waiting(row.getLong(1), row.getInt(2), row.getString(3),
                         ints((Integer[]) row.getArray(4).getArray()), (String[]) row.getArray(5).getArray())).optional()
                 .ifPresentOrElse(this::read, () -> finish(next.get()));
         return true;
+    }
+
+    private void prepare(long id) {
+        Whole whole = Section.rejoin(db.sql("select text, offsets, labels from document_section where document_id = :id order by number")
+                .param("id", id).query((row, n) -> new Section(row.getString(1), ints((Integer[]) row.getArray(2).getArray()),
+                        (String[]) row.getArray(3).getArray())).list());
+        List<Chapter> headings = db.sql("select position as start, title from document_heading where document_id = :id order by position")
+                .param("id", id).query(Chapter.class).list();
+        Contents contents;
+        try {
+            contents = chapters.make(whole.text(), headings);
+        } catch (RuntimeException e) {
+            if (worthWaiting(e)) throw e;
+            log.warn("No table of contents for document {}", id, e);
+            contents = new Contents("MODEL", List.of());
+        }
+        // One chapter then stands for all of it, so that the user is still asked before a long document is read.
+        Contents made = contents.chapters().isEmpty()
+                ? new Contents(contents.from(), List.of(new Chapter(0, "The whole document"))) : contents;
+        transaction.executeWithoutResult(status -> {
+            boolean still = db.sql("select id from document where id = :id and status = 'PREPARING' for update").param("id", id)
+                    .query(Long.class).optional().isPresent();
+            if (still) saveChapters(id, whole, made);   // else the user already wants all of it, or deleted it
+        });
     }
 
     private void read(Waiting w) {
@@ -289,7 +408,7 @@ class DocumentService {
             // Not if the user asked in the meantime to try failed sections again.
             db.sql("""
                     update document set status = 'DONE' where id = :id
-                      and not exists (select from document_section where document_id = :id and not read and not failed)""")
+                      and not exists (select from document_section where document_id = :id and wanted and not read and not failed)""")
                     .param("id", id).update();
         });
     }

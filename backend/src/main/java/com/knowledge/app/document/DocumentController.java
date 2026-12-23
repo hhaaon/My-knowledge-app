@@ -12,6 +12,7 @@ import com.knowledge.app.source.SourceType;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
@@ -23,6 +24,8 @@ class DocumentController {
     record DescribeInput(@NotBlank String title, String author, @NotNull SourceType type) {}
     record KeepInput(@NotNull List<@NotNull Long> ideas) {}
     record Kept(int count) {}
+    /** @param chapters their numbers, or null for the whole document */
+    record ReadInput(@Size(min = 1) List<@NotNull Integer> chapters) {}
 
     /** Our own, see add(). */
     static final String FILE = "application/x-document";
@@ -73,6 +76,12 @@ class DocumentController {
     @PostMapping("/{id}/inbox")
     Kept keep(@PathVariable long id, @Valid @RequestBody KeepInput input) {
         return new Kept(service.keep(id, input.ideas()));
+    }
+
+    @PostMapping("/{id}/read")
+    @ResponseStatus(HttpStatus.ACCEPTED)
+    void read(@PathVariable long id, @Valid @RequestBody ReadInput input) {
+        service.choose(id, input.chapters());
     }
 
     @PostMapping("/{id}/retry")

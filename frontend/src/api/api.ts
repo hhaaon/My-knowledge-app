@@ -57,7 +57,8 @@ export type DocumentSummary = {
   title: string
   author: string | null
   type: SourceType
-  status: 'READING' | 'DONE'
+  /** PREPARING: the table of contents is being made. CHOOSING: the user has to choose what to read. */
+  status: 'PREPARING' | 'CHOOSING' | 'READING' | 'DONE'
   sections: number
   read: number
   failed: number
@@ -85,7 +86,11 @@ export type DocumentDetail = {
   ideas: DocumentIdea[]
   problem: string | null
   minutesLeft: number | null
+  /** Where the chapters come from; null without chapters. */
+  contents: 'FILE' | 'HEADINGS' | 'MODEL' | null
+  chapters: DocumentChapter[]
 }
+export type DocumentChapter = { number: number; title: string; place: string | null; status: 'OPEN' | 'READING' | 'DONE' }
 export type PrincipleInput = { title: string; statement: string; category: string; tags: string[] }
 /** The version is part of the picture's address and changes with every new one. */
 export type Pictures = {

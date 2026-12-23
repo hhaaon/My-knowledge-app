@@ -110,8 +110,9 @@ knowledge:
 
 ## Read a document
 
-Open **Inbox**, press **Read a document**, then **Choose a file**: a PDF, EPUB, Word (`.docx`), text or Markdown file of up to 300 MB. The free model on your PC reads all of it and lists the principles it finds: first up to ten main ideas, taken from the whole document, then the rest, both in reading order. Each comes with the passage it is based on and the page or chapter.
+Open **Inbox**, press **Read a document**, then **Choose a file**: a PDF, EPUB, Word (`.docx`), text or Markdown file of up to 300 MB. Then choose the chapters you want, or the whole document. The free model on your PC reads them and lists the principles it finds: first up to ten main ideas, taken from everything it read, then the rest, both in reading order. Each comes with the passage it is based on and the page or chapter.
 
+- **Chapters.** They come from the file's own table of contents if it has one. If not, the app finds the headings in the text with the help of the model, or, when there are none, the model divides the document and makes up the titles. That usually takes a few seconds. Such a list can miss a chapter; its text is then part of the one before. You can add more chapters later under **Read more chapters**. Documents of only a few pages are read at once.
 - **Check an idea.** Press the page or chapter under a passage to read it where it stands, with the text around it.
 - **Choose what to keep.** Tick ideas and press **Send to the inbox**, then file them as usual. Nothing else enters your library. Check the title and author at the top first, because they go along with each idea.
 - **Time.** On a graphics card with 6 GB, a book of 240 pages took five minutes. Long books take up to an hour. You can leave the page or close the app; it continues where it stopped. While it reads, Ask answers a little later and no new pictures are drawn by themselves.

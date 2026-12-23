@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.regex.MatchResult;
 import java.util.regex.Pattern;
 
+import com.knowledge.app.document.Chapters.Chapter;
 import com.knowledge.app.document.DocumentReader.Part;
 
 /**
@@ -16,6 +17,12 @@ record Section(String text, int[] offsets, String[] labels) {
      *  @param start where it is in the text of the section */
     record Passage(String text, String locator, int start, int end) {}
     record Surroundings(String before, String after) {}
+    /**
+     * A whole document as one text.
+     * @param labels what is on a page or in a chapter, by where it starts
+     * @param parts where each part starts
+     */
+    record Whole(String text, NavigableMap<Integer, String> labels, int[] parts) {}
     private record Token(String word, int start, int end) {}
 
     /** Leaves room for the instructions and the answer; Vietnamese takes about twice the room of English. */
@@ -32,19 +39,54 @@ record Section(String text, int[] offsets, String[] labels) {
     private static final Pattern SENTENCE_END = Pattern.compile("[.!?…]+[\"”’')\\]]*\\s+|\\n+");
 
     static List<Section> split(List<Part> parts) {
+        Whole whole = join(parts);
+        return split(whole, 0, whole.text().length());
+    }
+
+    static Whole join(List<Part> parts) {
         var joined = new StringBuilder();
         var starts = new TreeMap<Integer, String>();
-        for (Part part : parts) {
+        int[] places = new int[parts.size()];
+        for (int i = 0; i < places.length; i++) {
+            Part part = parts.get(i);
+            places[i] = joined.length();
             if (part.text().isEmpty()) continue;
             starts.put(joined.length(), part.label() == null ? "" : part.label());
             // A sentence may continue on the next page.
             joined.append(part.text()).append(part.label() != null && part.label().startsWith("PDF") ? ' ' : '\n');
         }
-        String all = WRAPPED.matcher(joined).replaceAll(" ");   // of the same length, so the starts stay right
+        // Of the same length, so the starts stay right.
+        return new Whole(WRAPPED.matcher(joined).replaceAll(" "), starts, places);
+    }
+
+    /** Puts sections that were split before together again. */
+    static Whole rejoin(List<Section> sections) {
+        var text = new StringBuilder();
+        var starts = new TreeMap<Integer, String>();
+        for (Section s : sections) {
+            for (int i = 0; i < s.offsets().length; i++) starts.put(text.length() + s.offsets()[i], s.labels()[i]);
+            text.append(s.text());
+        }
+        return new Whole(text.toString(), starts, new int[0]);
+    }
+
+    /** The sections of each chapter, so that none belongs to two. */
+    static List<List<Section>> split(Whole whole, List<Chapter> chapters) {
+        List<List<Section>> sections = new ArrayList<>();
+        for (int i = 0; i < chapters.size(); i++) {
+            sections.add(split(whole, chapters.get(i).start(),
+                    i + 1 < chapters.size() ? chapters.get(i + 1).start() : whole.text().length()));
+        }
+        return sections;
+    }
+
+    private static List<Section> split(Whole whole, int from, int to) {
+        String all = whole.text();
+        var starts = whole.labels();
         List<Section> sections = new ArrayList<>();
-        for (int start = 0; start < all.length(); ) {
+        for (int start = from; start < to; ) {
             // The last one may be a little longer, rather than leaving a scrap.
-            int end = all.length() - start <= LENGTH * 5 / 4 ? all.length() : start + cut(all.substring(start, start + LENGTH));
+            int end = to - start <= LENGTH * 5 / 4 ? to : start + cut(all.substring(start, start + LENGTH));
             var marks = new TreeMap<Integer, String>();
             marks.put(0, starts.floorEntry(start).getValue());
             for (var mark : starts.subMap(start, false, end, false).entrySet()) marks.put(mark.getKey() - start, mark.getValue());
@@ -53,6 +95,13 @@ record Section(String text, int[] offsets, String[] labels) {
             start = end;
         }
         return sections;
+    }
+
+    /** Where the next sentence starts, or the end of the text. */
+    static int sentenceAfter(String text, int position) {
+        if (position >= text.length()) return text.length();
+        int limit = Math.min(text.length(), position + LENGTH / 2);
+        return SENTENCE_END.matcher(text).region(position, limit).results().mapToInt(MatchResult::end).findFirst().orElse(limit);
     }
 
     /** After the last sentence that ends in the final third, else after a word. */

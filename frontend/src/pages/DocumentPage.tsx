@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { api, get, useChange, type DocumentDetail, type DocumentIdea, type DocumentSummary, type SourceType } from '../api/api'
+import { api, get, useChange, type DocumentChapter, type DocumentDetail, type DocumentIdea, type DocumentSummary, type SourceType } from '../api/api'
 import { ask } from '../components/ask'
 import { ErrorNote } from '../components/ErrorNote'
 import { SOURCE_LABELS } from '../components/forms'
@@ -11,13 +11,16 @@ export function DocumentPage() {
   const detail = useQuery({
     queryKey: ['document', id],
     queryFn: () => get<DocumentDetail>(`/documents/${id}`),
-    refetchInterval: (query) => (query.state.data?.document.status === 'READING' ? 3000 : false),
+    refetchInterval: (query) => {
+      const status = query.state.data?.document.status
+      return status === 'PREPARING' ? 1500 : status === 'READING' ? 3000 : false
+    },
   })
   if (!detail.data) return detail.error ? <ErrorNote error={detail.error} /> : <p>Loading…</p>
   return <Found key={id} detail={detail.data} />
 }
 
-function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detail: DocumentDetail }) {
+function Found({ detail: { document: d, ideas, problem, minutesLeft, contents, chapters } }: { detail: DocumentDetail }) {
   const navigate = useNavigate()
   const [chosen, setChosen] = useState<ReadonlySet<number>>(new Set())
   const keep = useChange((ids: number[]) => api<{ count: number }>('POST', `/documents/${d.id}/inbox`, { ideas: ids }),
@@ -25,7 +28,10 @@ function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detai
   const retry = useChange(() => api('POST', `/documents/${d.id}/retry`))
   const remove = useChange(() => api('DELETE', `/documents/${d.id}`), () => navigate('/documents'))
 
+  const read = useChange((numbers: number[] | null) => api('POST', `/documents/${d.id}/read`, { chapters: numbers }))
   const reading = d.status === 'READING'
+  const picker = <ChapterPicker chapters={chapters} contents={contents} busy={read.isPending} onRead={(numbers) => read.mutate(numbers)} />
+  const open = chapters.filter((c) => c.status === 'OPEN').length
   const different = ideas.filter((i) => i.sameAs === null)
   const main = different.filter((i) => i.main !== null).sort((a, b) => a.main! - b.main!)
   const others = different.filter((i) => i.main === null)
@@ -48,6 +54,16 @@ function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detai
       <h1>{d.title}</h1>
       <About document={d} />
 
+      {d.status === 'PREPARING' && (
+        <section className="card" aria-label="Table of contents">
+          <p role="status" className={problem ? undefined : 'working'}>
+            {problem ? `Paused: ${problem} It continues by itself.` : 'This file has no table of contents, so the app is making one…'}
+          </p>
+          <button disabled={read.isPending} onClick={() => read.mutate(null)}>Do not wait, read the whole document</button>
+        </section>
+      )}
+      {d.status === 'CHOOSING' && <section className="card" aria-label="Chapters"><h2>What should the app read?</h2>{picker}</section>}
+
       {reading && (
         <section className="card" aria-label="Progress">
           <p role="status" className={problem ? undefined : 'working'}>
@@ -66,10 +82,17 @@ function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detai
         </p>
       )}
 
-      {!reading && different.length === 0 && (
+      {open > 0 && d.status !== 'CHOOSING' && (
+        <details className="card">
+          <summary>Read more chapters ({open} not read)</summary>
+          {picker}
+        </details>
+      )}
+
+      {d.status === 'DONE' && different.length === 0 && (
         <div className="empty">
           <h2>No principles found</h2>
-          <p>This document may tell facts or a story, without general ideas. The app can also miss some.</p>
+          <p>{open > 0 ? 'These chapters' : 'This document'} may tell facts or a story, without general ideas. The app can also miss some.</p>
         </div>
       )}
       {main.length > 0 && <><h2>Main ideas</h2>{list(main)}</>}
@@ -77,7 +100,7 @@ function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detai
         ? <details><summary>{others.length} more, in reading order</summary>{list(others)}</details>
         : <><h2>{reading ? 'Found so far' : 'Ideas'}</h2>{list(others)}</>)}
 
-      <ErrorNote error={keep.error ?? retry.error ?? remove.error} />
+      <ErrorNote error={read.error ?? keep.error ?? retry.error ?? remove.error} />
       {keep.data && chosen.size === 0 && (
         <p role="status">{keep.data.count} sent to your <Link to="/inbox">Inbox</Link>.</p>
       )}
@@ -97,6 +120,54 @@ function Found({ detail: { document: d, ideas, problem, minutesLeft } }: { detai
           })) remove.mutate(undefined)
         }}>Remove document</button>
       </p>
+    </>
+  )
+}
+
+const FROM = {
+  FILE: null,
+  HEADINGS: 'Made from the headings in the text.',
+  MODEL: 'This document has no chapters of its own. The model on your PC divided it and chose these titles.',
+}
+
+function ChapterPicker({ chapters, contents, busy, onRead }: {
+  chapters: DocumentChapter[]; contents: DocumentDetail['contents']; busy: boolean; onRead: (numbers: number[] | null) => void
+}) {
+  const [picked, setPicked] = useState<ReadonlySet<number>>(new Set())
+  // Without those that are being read since they were picked.
+  const chosen = chapters.filter((c) => c.status === 'OPEN' && picked.has(c.number)).map((c) => c.number)
+  const untouched = chapters.every((c) => c.status === 'OPEN')
+  const whole = untouched ? 'Read the whole document' : 'Read all the rest'
+  if (chapters.length === 1) return <button className="primary" disabled={busy} onClick={() => onRead(null)}>{whole}</button>
+  return (
+    <>
+      {contents && FROM[contents] && <p className="muted">{FROM[contents]}</p>}
+      <ul className="chapters">
+        {chapters.map((c) => (
+          <li key={c.number}>
+            <label>
+              <input type="checkbox" checked={c.status !== 'OPEN' || picked.has(c.number)} disabled={c.status !== 'OPEN'} onChange={(e) => {
+                const next = new Set(picked)
+                if (e.target.checked) next.add(c.number)
+                else next.delete(c.number)
+                setPicked(next)
+              }} />
+              <span>
+                {c.title}
+                {(c.status !== 'OPEN' || c.place?.startsWith('PDF')) && (
+                  <span className="muted"> · {c.status === 'DONE' ? 'read' : c.status === 'READING' ? 'being read' : c.place!.replace('PDF p.', 'PDF page')}</span>
+                )}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <div className="row">
+        <button className="primary" disabled={busy || chosen.length === 0} onClick={() => onRead(chosen)}>
+          {chosen.length === 0 ? 'Read chosen chapters' : `Read ${chosen.length} ${chosen.length === 1 ? 'chapter' : 'chapters'}`}
+        </button>
+        <button disabled={busy} onClick={() => onRead(null)}>{whole}</button>
+      </div>
     </>
   )
 }
