@@ -7,6 +7,7 @@ import { useOutbox } from '../api/outbox'
 import { ask } from '../components/ask'
 import { ErrorNote } from '../components/ErrorNote'
 import { Avatar } from '../components/look'
+import { Notifications } from '../components/Notifications'
 
 type Member = { id: number; name: string; owner: boolean; createdAt: string; seen: string | null }
 type AppKey = { id: number; name: string; createdAt: string }
@@ -99,6 +100,7 @@ function Reports() {
     <section>
       <h2>Reports and suggestions</h2>
       <p>What people, you included, sent about the app and about what its AI made.</p>
+      <Notifications />
       <ErrorNote error={reports.error ?? remove.error} />
       {reports.data?.length === 0 && <p className="muted">Nothing reported.</p>}
       {reports.data?.map((r) => (

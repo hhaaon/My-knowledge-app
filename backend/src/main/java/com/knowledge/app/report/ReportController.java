@@ -37,8 +37,10 @@ class ReportController {
     record Report(long id, String person, Kind kind, String content, String comment, Instant createdAt) {}
 
     private final JdbcClient db;
+    private final PushSender push;
 
-    ReportController(JdbcClient db) {
+    ReportController(JdbcClient db, PushSender push) {
+        this.push = push;
         this.db = db;
     }
 
@@ -49,6 +51,7 @@ class ReportController {
         db.sql("insert into report (account_id, kind, content, comment) values (:account, :kind, :content, :comment)")
                 .param("account", CurrentAccount.get().id()).param("kind", input.kind().name())
                 .param("content", input.content()).param("comment", input.comment().strip()).update();
+        push.tellOwner();
     }
 
     @GetMapping
@@ -66,7 +69,7 @@ class ReportController {
         if (db.sql("delete from report where id = :id").param("id", id).update() == 0) throw new NotFoundException("Report", id);
     }
 
-    private static void onlyOwner() {
+    static void onlyOwner() {
         if (!CurrentAccount.isOwner()) throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only the owner of the PC can do this");
     }
 }

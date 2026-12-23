@@ -47,6 +47,14 @@ self.addEventListener('install', (event) => {
   }))
 })
 self.addEventListener('activate', (event) => event.waitUntil(self.clients.claim()))
+// The message itself is empty, so that nothing private passes through Apple or Google.
+self.addEventListener('push', (event) => event.waitUntil(self.registration.showNotification('New feedback', {
+  body: 'Open the app to read it.', icon: '/icon-180.png', tag: 'feedback', renotify: true,
+})))
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  event.waitUntil(self.clients.openWindow('/account'))
+})
 self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url)
   if (event.request.method !== 'GET' || url.origin !== location.origin) return

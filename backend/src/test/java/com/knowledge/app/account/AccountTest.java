@@ -38,7 +38,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
 class AccountTest {
-    private static final List<String> SHARED = List.of("account", "account_key", "account_link", "embedding", "report", "flyway_schema_history");
+    private static final List<String> SHARED = List.of("account", "account_key", "account_link", "embedding", "report",
+            "push_device", "push_key", "flyway_schema_history");
     private static final Cookie NOBODY = new Cookie("login", "wrong");
 
     @Autowired MockMvc mvc;
@@ -339,6 +340,8 @@ class AccountTest {
             int sent = read(sendAndList(ann, "{\"kind\": \"" + kind + "\", \"content\": \"\", \"comment\": \"The map is empty\"}"), "$[0].id");
             mvc.perform(delete("/api/reports/" + sent)).andExpect(status().isNoContent());
         }
+        mvc.perform(get("/api/notifications").cookie(ann)).andExpect(status().isForbidden());
+        send(post("/api/notifications").cookie(ann), "{\"endpoint\": \"https://127.0.0.1:1/x\"}").andExpect(status().isForbidden());
         mvc.perform(delete("/api/reports/1").cookie(ann)).andExpect(status().isForbidden());
 
         ResultActions all = mvc.perform(get("/api/reports")).andExpect(jsonPath("$[*].person", contains("Owner", "Ann")))

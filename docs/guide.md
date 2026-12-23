@@ -282,6 +282,12 @@ Press **Feedback** in the left panel. On a phone the link is at the end of the L
 
 It goes to the same list on the owner's account page. A problem also sends which browser you use and which page you came from, but nothing from your library.
 
+**Get a notification.** The owner can press **Notify me on this device** on the account page, under **Reports and suggestions**, on each phone or computer that should be told about new ones. A test notification follows at once.
+
+- On an iPhone this needs iOS 16.4 or later, and works only in the app opened from its Home Screen icon, not in Safari.
+- A computer can only use it through the `https://` address or `http://localhost:8080`, and shows it while its browser runs.
+- Notifications travel through the maker of the browser, such as Apple or Google. They are sent empty, so the maker learns that there is something new, but not what or from whom.
+
 ## Connect another app
 
 Another app of yours, such as a book reader, can send ideas to the Inbox with the book, author, page and your note. See [Sending ideas from another app](api.md).
