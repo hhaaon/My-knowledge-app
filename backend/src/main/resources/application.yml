@@ -32,7 +32,7 @@ knowledge:
     recordings: ${user.home}/.knowledge-app/recordings   # each text is paid for once
   model:   # free, runs on this PC in Ollama
     url: http://127.0.0.1:11434
-    name: qwen3.5:4b-q4_K_M
+    name: gemma4:e4b
   pictures:   # drawn on this PC; set up once with setup-pictures.cmd
     folder: ${user.home}/.knowledge-app/pictures
     automatic: true   # draw every principle without a picture while the app is idle

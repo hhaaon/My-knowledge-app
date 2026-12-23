@@ -4,7 +4,7 @@ What the app bundles, downloads or calls, and the conditions to respect when dis
 
 | Component | Used for | Licence or terms |
 |---|---|---|
-| [Qwen3.5](https://ollama.com/library/qwen3.5) through [Ollama](https://ollama.com) | Wording, connections, key points, picture scenes | Model: Apache 2.0 |
+| [Gemma 4 E4B](https://ollama.com/library/gemma4) through [Ollama](https://ollama.com) | Wording, connections, key points, picture scenes | Model: Apache 2.0 |
 | [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp) | Running the image model | MIT |
 | FLUX.2 klein **4B** and Qwen3 4B | Pictures | Apache 2.0. Do not switch to FLUX.2 klein 9B: its licence forbids commercial use |
 | Bach recordings by Kimiko Ishizaka | Music | CC0 1.0; sources in [`README.txt`](../frontend/public/music/README.txt) |

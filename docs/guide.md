@@ -83,7 +83,7 @@ You can leave the idea empty to save only the link. The shortcut cannot hold ide
 
 A principle should be short and make sense without the quote, which is hard to write. When you add, file or edit one, press **Help me write it**: the app suggests up to three wordings from the quote, or one for each idea if a note holds several. Each comes with a category and tags, taken from yours where they fit; a category you do not have yet is marked as new. What you entered as category or tags yourself is kept. Choose one and change it as you like. Nothing is saved until you save it.
 
-It is free and private, because the model runs in Ollama on your PC (see *Research people* for installing it). It is a small model and can miss the point, so compare the suggestion with the quote.
+It is free and private, because the model runs in Ollama on your PC (see *Research people* for installing it). It is a small model and can miss the point, so compare the suggestion with the quote. The first request after a break takes longer, about 20 seconds, because the model has to load.
 
 ## Pictures
 
@@ -138,7 +138,7 @@ On a person's page, press **Research this person** and choose the right one from
 It is free and needs no account. The key points come from a small AI model that [Ollama](https://ollama.com) runs on your PC, so Ollama must be running with the model installed:
 
 ```powershell
-ollama pull qwen3.5:4b-q4_K_M
+ollama pull gemma4:e4b
 ```
 
 Without Ollama you still get everything except the key points. Each point is shown with the sentence it is based on, and the app drops any point whose sentence is not in the article. The model can still word a point badly, so read the sentence too.

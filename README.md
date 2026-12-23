@@ -48,11 +48,11 @@ flowchart LR
 |---|---|
 | Backend | Java 21, Spring Boot 4, PostgreSQL 18, Flyway |
 | Frontend | React 19, TypeScript, Vite, TanStack Query, D3 |
-| AI | Qwen3.5 4B in Ollama, FLUX.2 klein 4B in stable-diffusion.cpp |
+| AI | Gemma 4 E4B in Ollama, FLUX.2 klein 4B in stable-diffusion.cpp |
 
 Some decisions behind it:
 
-- **Small models get small jobs.** Suggesting connections takes two requests, one to propose and one to judge, because a 4B model pads its first list with far-fetched links.
+- **Small models get small jobs.** Suggesting connections takes two requests, one to propose and one to judge, because a small model pads its first list with far-fetched links.
 - **AI claims are checked in code.** A key point about a person is dropped if the sentence it cites is not in the article.
 - **Nothing captured gets lost.** Ideas are stored on the device first and removed only once the server confirms. Sending one twice is harmless.
 - **AI is optional.** Without the models, capturing, filing, browsing and connecting ideas by hand still work.
@@ -62,7 +62,7 @@ Some decisions behind it:
 The start and setup scripts are for Windows. You need JDK 21, Node 22.12 or later, and PostgreSQL 18. [Ollama](https://ollama.com) is needed only for the AI features.
 
 1. Follow the [one-time setup](docs/guide.md#one-time-setup) to create the database and enter its password.
-2. For the AI features, run `ollama pull qwen3.5:4b-q4_K_M`.
+2. For the AI features, run `ollama pull gemma4:e4b`.
 3. Double-click `start.cmd` and open http://localhost:8080.
 
 The [user guide](docs/guide.md) covers the iPhone, pictures, voices and backups.
