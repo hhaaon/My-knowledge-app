@@ -164,6 +164,9 @@ export async function api<T = void>(method: string, path: string, body?: unknown
   return (text ? JSON.parse(text) : undefined) as T
 }
 
+/** A bad AI result that somebody reported to the owner. */
+export type Report = { id: number; person: string; kind: string; content: string; comment: string; createdAt: string }
+
 export const get = <T>(path: string) => api<T>('GET', path)
 
 /** Runs a change, then refreshes everything on screen, since most changes show up in several lists. */

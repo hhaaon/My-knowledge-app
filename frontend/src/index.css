@@ -64,7 +64,7 @@ nav a.active { color: var(--accent); background: color-mix(in oklab, var(--accen
   font-size: .8rem; font-weight: 600; line-height: 1.5rem; color: var(--on-accent); background: var(--accent);
 }
 
-a.music { margin-top: 0; border-radius: 8px; text-decoration: none; }
+a.music { position: relative; margin-top: 0; border-radius: 8px; text-decoration: none; }
 a.music.active, a.music.active:hover { color: var(--accent); }
 
 /* Before logging in */
@@ -337,6 +337,9 @@ summary { padding: .5rem 0; font-weight: 600; cursor: pointer; }
 .connections-heading h2 { margin: 0; }
 .connection { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .25rem 1rem; padding: .75rem 0; border-top: 1px solid var(--line); }
 .connection > :first-child { flex: 1 1 14rem; min-width: 0; font-family: var(--reading); font-size: 1.1rem; }
+.connection details { font: .95rem/1.5 'Be Vietnam Pro', system-ui, sans-serif; }
+.reported { white-space: pre-wrap; overflow-wrap: anywhere; }
+.idea .report { padding-inline: 0; }
 .connection p { margin: .2rem 0 0; font: .95rem/1.5 'Be Vietnam Pro', system-ui, sans-serif; color: var(--muted); }
 .link { padding: 0; border: 0; background: none; font: inherit; text-align: left; color: var(--accent); text-decoration: underline; text-underline-offset: .2em; text-decoration-thickness: 1px; }
 

@@ -18,6 +18,7 @@ How to set up the app and use each feature. For an overview, see the [README](..
 - [Connect principles](#connect-principles)
 - [Listen](#listen)
 - [Research people](#research-people)
+- [Report a bad AI result](#report-a-bad-ai-result)
 - [Connect another app](#connect-another-app)
 - [Back up](#back-up)
 
@@ -267,6 +268,12 @@ It is free and needs no account. The key points come from a small AI model that 
 Without Ollama you still get everything except the key points. Each point is shown with the sentence it is based on, and the app drops any point whose sentence is not in the article. The model can still word a point badly, so read the sentence too.
 
 **Privacy.** Only the person's name and the article you choose are sent to Wikipedia and Wikiquote. Your quotes and notes stay on your PC.
+
+## Report a bad AI result
+
+The models can be wrong, or write something offensive. **Report a problem** stands under everything they make: answers, wordings, suggested connections, pictures, key points about people and ideas from documents. You can add what is wrong.
+
+Reports go to the owner of the PC, who reads and deletes them on the account page. A number next to the owner's name shows how many there are. A report contains only the text it names before you send it, not the rest of your library. For a picture that is the title of the principle, so describe what is wrong with it. Nothing is sent to anyone outside the PC.
 
 ## Connect another app
 

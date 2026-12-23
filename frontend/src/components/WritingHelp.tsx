@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { api, get, type NameCount, type Suggestion } from '../api/api'
 import { ErrorNote } from './ErrorNote'
 import type { PrincipleDraft } from './forms'
+import { ReportButton } from './ReportButton'
 
 /** Turns a quote or note into wordings for a principle, with a category and tags. Choosing one only fills in the form. */
 export function WritingHelp({ text, draft, onChange }: {
@@ -86,6 +87,10 @@ export function WritingHelp({ text, draft, onChange }: {
             <button type="button" className="quiet" disabled={!hasText} onClick={() => help.mutate(true)}>Suggest others</button>
             {own && Object.values(own).some((v) => v.trim()) && (
               <button type="button" className="quiet" onClick={() => goBack(own)}>Back to my words</button>
+            )}
+            {help.data.length > 0 && (
+              <ReportButton key={help.submittedAt} kind="WORDING" sends="the quote and these suggestions"
+                content={[text, ...help.data.map((s) => `${s.title}\n${s.statement}\n${[s.category, ...s.tags].filter(Boolean).join(', ')}`)].join('\n\n')} />
             )}
           </div>
           <p className="muted">

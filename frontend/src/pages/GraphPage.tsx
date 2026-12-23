@@ -8,6 +8,7 @@ import { api, get, type NameCount, type PrincipleSummary } from '../api/api'
 import { ErrorNote } from '../components/ErrorNote'
 import { curve, labelLines, layOut, readableLabels, type GraphNode } from '../components/graphLayout'
 import { PictureCover } from '../components/Picture'
+import { ReportButton } from '../components/ReportButton'
 import { useCategoryColor } from '../components/useCategoryColor'
 import { useConnections } from '../components/useConnections'
 
@@ -337,6 +338,10 @@ export function GraphPage() {
                       </li>
                     ))}
                   </ul>
+                  {suggestions.length > 0 && (
+                    <ReportButton key={suggest.submittedAt} kind="CONNECTIONS" sends="these titles and reasons"
+                      content={[selected.label, ...suggestions.map(({ node, reason }) => `${node.label}: ${reason}`)].join('\n')} />
+                  )}
                   {asked && suggest.isPending
                     ? <p role="status" className="working">Reading your other ideas…</p>
                     : (

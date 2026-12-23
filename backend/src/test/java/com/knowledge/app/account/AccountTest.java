@@ -38,7 +38,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 @ActiveProfiles("local")
 @AutoConfigureMockMvc
 class AccountTest {
-    private static final List<String> SHARED = List.of("account", "account_key", "account_link", "embedding", "flyway_schema_history");
+    private static final List<String> SHARED = List.of("account", "account_key", "account_link", "embedding", "report", "flyway_schema_history");
     private static final Cookie NOBODY = new Cookie("login", "wrong");
 
     @Autowired MockMvc mvc;
@@ -323,6 +323,23 @@ class AccountTest {
         }
         // The app would have no owner left.
         send(delete("/api/account"), "{\"password\": \"x\"}").andExpect(status().isConflict());
+    }
+
+    @Test
+    void onlyTheOwnerReadsReports() throws Exception {
+        Cookie ann = invite("Ann");
+        send(post("/api/reports").cookie(ann), "{\"kind\": \"ANSWER\", \"content\": \"Q and A\", \"comment\": \" Rude \"}").andExpect(status().isCreated());
+        send(post("/api/reports").cookie(ann), "{\"kind\": \"ANSWER\", \"content\": \" \", \"comment\": \"\"}").andExpect(status().isBadRequest());
+        send(post("/api/reports").cookie(ann), "{\"kind\": \"OTHER\", \"content\": \"x\", \"comment\": \"\"}").andExpect(status().isBadRequest());
+        send(post("/api/reports"), "{\"kind\": \"PICTURE\", \"content\": \"P\", \"comment\": \"\"}").andExpect(status().isCreated());
+        mvc.perform(get("/api/reports").cookie(ann)).andExpect(status().isForbidden());
+        mvc.perform(delete("/api/reports/1").cookie(ann)).andExpect(status().isForbidden());
+
+        ResultActions all = mvc.perform(get("/api/reports")).andExpect(jsonPath("$[*].person", contains("Owner", "Ann")))
+                .andExpect(jsonPath("$[1].comment").value("Rude")).andExpect(jsonPath("$[1].content").value("Q and A"));
+        mvc.perform(delete("/api/reports/" + read(all, "$[0].id"))).andExpect(status().isNoContent());
+        mvc.perform(delete("/api/accounts/2")).andExpect(status().isNoContent());   // her report goes with her
+        mvc.perform(get("/api/reports")).andExpect(jsonPath("$").isEmpty());
     }
 
     @Test

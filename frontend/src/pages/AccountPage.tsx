@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
-import { api, get, useChange } from '../api/api'
+import { api, get, useChange, type Report } from '../api/api'
 import { account, forget, forgetAll } from '../api/account'
 import { useOutbox } from '../api/outbox'
 import { ask } from '../components/ask'
@@ -33,6 +33,7 @@ export function AccountPage() {
       </div>
       <ErrorNote error={leave.error} />
       {me.owner && <People />}
+      {me.owner && <Reports />}
       <Password />
       <Apps />
       {!me.owner && <Leave />}
@@ -75,6 +76,34 @@ function People() {
             : 'This link only works on this PC, because Tailscale is not connected. See "Use it on your iPhone" in the user guide.'}</p>
         </div>
       )}
+    </section>
+  )
+}
+
+const REPORTED: Record<string, string> = {
+  ANSWER: 'Answer from Ask', WORDING: 'Help with wording', CONNECTIONS: 'Suggested connections',
+  PICTURE: 'Picture', KEY_POINTS: 'Key points about a person', DOCUMENT_IDEA: 'Idea from a document',
+}
+
+function Reports() {
+  const reports = useQuery({ queryKey: ['reports'], queryFn: () => get<Report[]>('/reports') })
+  const remove = useChange((id: number) => api('DELETE', `/reports/${id}`))
+  return (
+    <section>
+      <h2>Reported AI results</h2>
+      <p>What people, you included, found wrong or offensive. They chose to send you these texts.</p>
+      <ErrorNote error={reports.error ?? remove.error} />
+      {reports.data?.length === 0 && <p className="muted">Nothing reported.</p>}
+      {reports.data?.map((r) => (
+        <div key={r.id} className="connection">
+          <div>
+            {r.comment || 'No comment'}
+            <p>{REPORTED[r.kind]} · {r.person} · {day(r.createdAt)}</p>
+            <details><summary>What was sent</summary><p className="reported">{r.content}</p></details>
+          </div>
+          <button type="button" className="quiet" onClick={() => remove.mutate(r.id)}>Delete</button>
+        </div>
+      ))}
     </section>
   )
 }

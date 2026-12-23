@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { api, get, useChange, type Pictures } from '../api/api'
 import { ErrorNote } from './ErrorNote'
+import { ReportButton } from './ReportButton'
 
 /** Which principles have a picture. Asked again more often while one is being drawn. */
 function usePictures() {
@@ -53,6 +54,7 @@ export function PicturePanel({ id, title }: { id: number; title: string }) {
               <button className="quiet" disabled={remove.isPending} onClick={() => remove.mutate(undefined)}>Remove picture</button>
             )}
             {picture?.version != null && <span className="muted">Drawn by AI on your PC</span>}
+            {picture?.version != null && <ReportButton key={picture.version} kind="PICTURE" content={`Picture for “${title}”`} sends="the title of this principle, not the picture itself" />}
           </div>
         )}
         {picture?.status === 'FAILED' && <p role="alert" className="error">{picture.error}</p>}

@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router'
 import { api, get, useChange, type DocumentChapter, type DocumentDetail, type DocumentIdea, type DocumentSummary, type SourceType } from '../api/api'
 import { ask } from '../components/ask'
 import { ErrorNote } from '../components/ErrorNote'
+import { ReportButton } from '../components/ReportButton'
 import { SOURCE_LABELS } from '../components/forms'
 
 export function DocumentPage() {
@@ -209,6 +210,7 @@ function Idea({ documentId, idea: i, again, chosen, onChoose }: {
         <h3><label htmlFor={`idea-${i.id}`}>{i.title}</label></h3>
         <p>{i.statement}</p>
         <Passage documentId={documentId} idea={i} />
+        <ReportButton kind="DOCUMENT_IDEA" content={`${i.title}\n${i.statement}\n\n“${i.passage}”`} sends="this idea and its passage" />
         {i.kept && <p className="muted">Sent to the inbox</p>}
         {again.length > 0 && (
           <details className="muted">

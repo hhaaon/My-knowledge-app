@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import Markdown from 'react-markdown'
 import { Link } from 'react-router'
+import { ReportButton } from '../components/ReportButton'
 import { ask, clear, stop, useConversation, type Note, type Turn } from '../components/adviser'
 
 const EXAMPLES = [
@@ -122,6 +123,7 @@ function Answer({ turn: t, ref }: { turn: Turn; ref?: React.Ref<HTMLElement> }) 
             )}
             Written by a small AI model on your PC, so check what matters.
           </p>
+          <ReportButton kind="ANSWER" content={`${t.question}\n\n${t.answer}`} sends="this question and answer" />
         </>
       )}
     </section>

@@ -5,6 +5,7 @@ import { api, get, useChange, type Candidate, type Profile } from '../api/api'
 import { ask } from './ask'
 import { ErrorNote } from './ErrorNote'
 import { Listen } from './Listen'
+import { ReportButton } from './ReportButton'
 
 /** What Wikipedia says about a person, kept visibly apart from the user's own notes. */
 export function PersonProfile({ personId, name }: { personId: number; name: string }) {
@@ -76,6 +77,7 @@ export function PersonProfile({ personId, name }: { personId: number; name: stri
             {p.summary ? 'Research again' : 'Research this person'}
           </button>
           {p.summary && <Listen of={`the profile of ${name}`} items={[`profile/${personId}`]} />}
+          {p.summary?.includes('### Key points') && <ReportButton key={p.updatedAt} kind="KEY_POINTS" content={`${name}\n\n${p.summary}`} sends="this profile" />}
           {p.summary && (
             <button className="quiet" onClick={async () => {
               if (await ask({ title: 'Remove this profile?', text: 'Your own notes are kept.', action: 'Remove', danger: true })) {
