@@ -18,8 +18,10 @@ if ($LASTEXITCODE) { Write-Host 'The frontend could not be built.'; exit 1 }
 # The app refuses unknown host names, so tell it this PC's private Tailscale name.
 $tailscale = "$env:ProgramFiles\Tailscale\tailscale.exe"
 $name = ''
+$public = $false
 if (Test-Path $tailscale) {
     try { $name = ((& $tailscale status --json | Out-String | ConvertFrom-Json).Self.DNSName).TrimEnd('.') } catch { }
+    try { $public = [bool](& $tailscale funnel status --json | Out-String | ConvertFrom-Json).AllowFunnel } catch { }
 }
 $env:KNOWLEDGE_ALLOWED_HOST = $name
 $env:KNOWLEDGE_RESET_PASSWORD = "$ResetPassword".ToLower()
@@ -31,7 +33,11 @@ if (-not $power::SetThreadExecutionState([uint32]2147483649)) { Write-Host 'Warn
 
 Write-Host ''
 Write-Host "On this PC:  http://localhost:$port"
-if ($name) { Write-Host "On iPhone:   https://$name" }
+if ($name) {
+    Write-Host "On iPhone:   https://$name"
+    if ($public) { Write-Host '             open to the internet, so the phone does not need Tailscale' }
+    else { Write-Host '             only for devices with Tailscale switched on' }
+}
 else { Write-Host 'On iPhone:   not available, because Tailscale is not connected' }
 Write-Host 'Press Ctrl+C to stop.'
 Write-Host ''

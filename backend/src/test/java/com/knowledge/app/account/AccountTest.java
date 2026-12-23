@@ -174,8 +174,11 @@ class AccountTest {
         mvc.perform(delete("/api/session").cookie(pc)).andExpect(status().isNoContent());
         mvc.perform(get("/api/inbox").cookie(pc)).andExpect(status().isUnauthorized());
 
-        for (int i = 0; i < 5; i++) send(post("/api/session"), login.formatted("wrong")).andExpect(status().isForbidden());
-        send(post("/api/session"), login.formatted("another one")).andExpect(status().isTooManyRequests());
+        // Only the place that guesses has to wait.
+        String anywhere = "203.0.113.%d";
+        for (int i = 0; i < 5; i++) send(post("/api/session").header("X-Forwarded-For", anywhere.formatted(1)), login.formatted("wrong")).andExpect(status().isForbidden());
+        send(post("/api/session").header("X-Forwarded-For", anywhere.formatted(1)), login.formatted("another one")).andExpect(status().isTooManyRequests());
+        send(post("/api/session").header("X-Forwarded-For", anywhere.formatted(2)), login.formatted("another one")).andExpect(status().isNoContent());
 
         // A login that is not used runs out; one in use is renewed.
         db.update("update account_key set used_at = now() - interval '2 days'");
@@ -183,6 +186,43 @@ class AccountTest {
         assertThat(mvc.perform(get("/api/inbox")).andReturn().getResponse().getCookie("login")).isNull();
         db.update("update account_key set used_at = now() - interval '181 days'");
         mvc.perform(get("/api/inbox")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void guessingGetsSlowFromOnePlaceAndFromMany() {
+        var now = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        var tries = new Tries();
+        for (int i = 0; i < 4; i++) tries.wrong("a", null, now);
+        assertThat(tries.blocked("a", null, now)).isFalse();
+        tries.wrong("a", null, now);
+        assertThat(tries.blocked("a", null, now)).isTrue();
+        assertThat(tries.blocked("b", null, now)).isFalse();
+        now = now.plusSeconds(61);
+        assertThat(tries.blocked("a", null, now)).isFalse();
+        tries.wrong("a", null, now);
+        assertThat(tries.blocked("a", null, now.plusSeconds(61))).isTrue();   // twice as long
+
+        for (int i = 0; i < 30; i++) tries.wrong("place " + i, 7L, now);
+        assertThat(tries.blocked("elsewhere", 7L, now)).isTrue();
+        assertThat(tries.blocked("elsewhere", 8L, now)).isFalse();
+        int right = 0;
+        for (int hour = 0; hour < 24 * 60; hour++) {   // a day of trying each minute
+            now = now.plusSeconds(60);
+            if (tries.blocked("p" + hour, 7L, now)) continue;
+            tries.wrong("p" + hour, 7L, now);
+            right++;
+        }
+        assertThat(right).isLessThan(40);
+    }
+
+    @Test
+    void strangersOnTheInternetGetLittle() throws Exception {
+        mvc.perform(get("/api/session").cookie(NOBODY).with(r -> { r.setServerName("pc.example.ts.net"); return r; }))
+                .andExpect(header().string("Content-Security-Policy", containsString("frame-ancestors 'none'")))
+                .andExpect(header().string("X-Robots-Tag", containsString("noindex"))).andExpect(header().exists("Strict-Transport-Security"));
+        mvc.perform(get("/api/session")).andExpect(header().doesNotExist("Strict-Transport-Security"));
+        send(post("/api/session"), "{\"name\": \"a\", \"password\": \"" + "x".repeat(20_000) + "\"}").andExpect(status().isContentTooLarge());
+        mvc.perform(get("/actuator/health").header("X-Forwarded-For", "203.0.113.1")).andExpect(status().isForbidden());
     }
 
     @Test

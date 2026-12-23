@@ -30,6 +30,9 @@ class AccountFilter extends OncePerRequestFilter {
     /** Names the account a page was opened for, so that it cannot save into another one that logged in since. */
     static final String EXPECTED = "X-Account";
 
+    /** Bytes. Strangers cannot fill the memory. */
+    private static final int MOST_WITHOUT_LOGIN = 10_000;
+
     private final Accounts accounts;
 
     AccountFilter(Accounts accounts) {
@@ -44,8 +47,12 @@ class AccountFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        Account account = account(request, response, path);
         boolean open = path.equals("/api/session") || path.startsWith("/api/session/");
+        if (open && request.getMethod().equals("POST") && (request.getContentLengthLong() < 0 || request.getContentLengthLong() > MOST_WITHOUT_LOGIN)) {
+            response.sendError(HttpServletResponse.SC_REQUEST_ENTITY_TOO_LARGE);
+            return;
+        }
+        Account account = account(request, response, path);
         if (!open && (account == null || isForAnother(request, account))) {
             response.setStatus(HttpServletResponse.SC_UNAUTHORIZED);
             response.setContentType("application/problem+json");

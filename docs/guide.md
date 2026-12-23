@@ -6,6 +6,7 @@ How to set up the app and use each feature. For an overview, see the [README](..
 - [Run](#run)
 - [Your account](#your-account)
 - [Use it on your iPhone](#use-it-on-your-iphone)
+- [Use it without Tailscale on the phone](#use-it-without-tailscale-on-the-phone)
 - [Invite other people](#invite-other-people)
 - [Ask for advice](#ask-for-advice)
 - [Read a document](#read-a-document)
@@ -67,7 +68,7 @@ The iPhone and the PC use the same database on the PC, so there is nothing to sy
 
 1. Install Tailscale and sign in: `winget install Tailscale.Tailscale`
 2. In the Tailscale admin console, under Machines, give the PC a neutral name. The secure address needs a certificate, and certificate names are listed publicly. Your notes are not.
-3. In a new PowerShell window, run `tailscale serve --bg 8080`. If it shows a link, open it, allow HTTPS, and run the command again. The setting survives restarts. **Do not use `tailscale funnel`**, which would put the app on the public internet.
+3. In a new PowerShell window, run `tailscale serve --bg 8080`. If it shows a link, open it, allow HTTPS, and run the command again. The setting survives restarts.
 4. Close the app if it is running, then start it with `start.cmd`. It prints the iPhone address, such as `https://my-pc.example.ts.net`.
 
 **Once, on the iPhone**
@@ -94,12 +95,37 @@ Then, in the Shortcuts app, create a shortcut named *Save to Knowledge*:
 
 You can leave the idea empty to save only the link. The shortcut cannot hold ideas back like the app does: if the PC cannot be reached, or the app is not running on it, nothing is saved and you need to share again later.
 
+## Use it without Tailscale on the phone
+
+Normally only devices with Tailscale switched on reach the app. You can open the same address to the whole internet instead, for free. The phone then needs nothing but a connection, and the icon on its Home Screen stays as it is. Tailscale stays on the PC.
+
+**Before you open it**, create your account on the PC and choose a password that is long and used nowhere else, such as four unrelated words. Strangers and their programs will find the address, and then your password is what protects your library. Everybody else with an account needs a good one too.
+
+**Open it**, in PowerShell on the PC:
+
+```powershell
+tailscale funnel --bg 8080
+```
+
+It can take some minutes until the address works everywhere. The setting survives restarts, and `start.cmd` shows whether the app is open.
+
+**Close it again**, so that only devices with Tailscale reach the app:
+
+```powershell
+tailscale funnel reset
+tailscale serve --bg 8080
+```
+
+What the app does against strangers: nothing can be read or saved without logging in. After five wrong passwords from one place, or thirty for one account, each further try costs a longer wait, up to an hour. If somebody else's tries block you, log in on the PC, where this limit does not apply; devices already logged in are not affected. Keep Windows and the app up to date.
+
+The connection is encrypted as far as your PC. [Tailscale limits the speed](https://tailscale.com/docs/features/tailscale-funnel), so uploading large documents may take longer than with Tailscale on both sides.
+
 ## Invite other people
 
 Family and friends can use the app on your PC, each with a library of their own. In the app nobody sees another person's library, not even you.
 
 1. Set up Tailscale on the PC as described [above](#use-it-on-your-iphone).
-2. In the Tailscale admin console, under **Machines**, open the menu of the PC, choose [**Share**](https://tailscale.com/docs/features/sharing) and send the person the invitation. They install Tailscale, accept it, and can then reach this PC but none of your other devices.
+2. If you [opened the app to the internet](#use-it-without-tailscale-on-the-phone), skip this step. Otherwise, in the Tailscale admin console, under **Machines**, open the menu of the PC, choose [**Share**](https://tailscale.com/docs/features/sharing) and send the person the invitation. They install Tailscale, accept it, and can then reach this PC but none of your other devices.
 3. In the app, open your account and press **Invite someone**. Send them the link. It works once, within 7 days.
 4. They open the link and choose a name and password. On an iPhone they then add the app to the Home Screen and log in once more there, because its icon does not share logins with Safari.
 
@@ -109,9 +135,7 @@ Good to know:
 - **The models take turns.** They answer one request at a time, so several people at once have to wait. Documents of different people are read in turn, one section each.
 - **Your keys stay yours.** ElevenLabs and Tavily are used only for you. The others hear the browser's voice, and their facts come from Wikipedia.
 - **Forgotten passwords.** Press **New password link** next to their name and send them the link.
-- **Remove** deletes a person's account and whole library for good. Also stop sharing the PC with them in Tailscale.
-
-Do not put the app on the public internet, also not with `tailscale funnel`. It is made for people you know.
+- **Remove** deletes a person's account and whole library for good. If you shared the PC with them in Tailscale, stop that too.
 
 ## Ask for advice
 

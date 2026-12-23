@@ -15,7 +15,7 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /**
  * Listening on localhost keeps other machines out; this also stops a website
  * from reaching the API by pointing its own domain name at 127.0.0.1.
- * The one extra name allowed is this PC's private Tailscale address, used by the phone.
+ * The one extra name allowed is this PC's Tailscale address, used by the phone.
  */
 @Component
 @Order(1)
@@ -32,7 +32,8 @@ class LocalHostFilter extends OncePerRequestFilter {
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
         String host = request.getServerName();
-        if (LOCAL.contains(host) || (!extraHost.isEmpty() && extraHost.equalsIgnoreCase(host))) chain.doFilter(request, response);
+        boolean internal = request.getRequestURI().startsWith("/actuator") && request.getHeader("X-Forwarded-For") != null;
+        if (!internal && (LOCAL.contains(host) || (!extraHost.isEmpty() && extraHost.equalsIgnoreCase(host)))) chain.doFilter(request, response);
         else response.sendError(HttpServletResponse.SC_FORBIDDEN);
     }
 }

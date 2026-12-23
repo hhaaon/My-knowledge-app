@@ -68,6 +68,6 @@ async function sendToKnowledge(idea, key) {
   ```
 
   Allowed pages can only add ideas to the Inbox. They cannot read or change anything.
-- **On your phone or another device:** use the Tailscale address that `start.cmd` prints, instead of `http://localhost:8080`. The device needs Tailscale.
+- **On your phone or another device:** use the Tailscale address that `start.cmd` prints, instead of `http://localhost:8080`. The device needs Tailscale, unless you opened the app to the internet.
 
-Never put the API on the public internet.
+If you opened Knowledge to the internet, so is this address: whoever has a key can add ideas from anywhere.

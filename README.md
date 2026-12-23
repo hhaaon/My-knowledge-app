@@ -75,7 +75,7 @@ The start and setup scripts are for Windows. You need JDK 21, Node 22.12 or late
 The [user guide](docs/guide.md) covers the iPhone, pictures, voices and backups.
 
 > [!WARNING]
-> The app is made for you and people you know, over a private connection. Do not expose it to the internet.
+> The app is made for you and people you know. By default only your own devices reach it. Read [this section](docs/guide.md#use-it-without-tailscale-on-the-phone) before you open it to the internet.
 
 ## Development
 

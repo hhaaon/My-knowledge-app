@@ -70,7 +70,7 @@ function People() {
           <p>{link.data.member ? `Send this link to ${link.data.member.name}, who can choose a new password with it.` : 'Send this link to one person.'} It works once, within 7 days.</p>
           <Copy label="Link to send" text={link.data.address} />
           <p className="muted">{link.data.address.startsWith('https://')
-            ? 'They need Tailscale on their device, and you need to share this PC with them there. See "Invite other people" in the user guide.'
+            ? 'If you opened the app to the internet, the link is all they need. Otherwise they need Tailscale. See "Invite other people" in the user guide.'
             : 'This link only works on this PC, because Tailscale is not connected. See "Use it on your iPhone" in the user guide.'}</p>
         </div>
       )}

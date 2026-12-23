@@ -13,9 +13,8 @@ import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Semaphore;
 
 import com.knowledge.app.account.CurrentAccount.Account;
 import com.knowledge.app.common.NotFoundException;
@@ -41,13 +40,11 @@ public class Accounts {
     /** @param refresh whether the browser should be told to keep it for longer */
     record Entry(Account account, boolean refresh) {}
     private record Stored(long id, String name, boolean owner, String password) {}
-    private record Tries(int failed, Instant blockedUntil) {}
 
+    static final String AT_THE_PC = "PC";
     /** Browsers keep nothing for longer than 400 days. */
     static final Duration LOGIN_LASTS = Duration.ofDays(180);
     private static final Duration LINK_LASTS = Duration.ofDays(7);
-    private static final int FREE_TRIES = 5;
-    private static final Duration BLOCK = Duration.ofMinutes(1);
     private static final Logger log = LoggerFactory.getLogger(Accounts.class);
 
     private final JdbcClient db;
@@ -58,7 +55,9 @@ public class Accounts {
     private final Pbkdf2PasswordEncoder passwords = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
     /** Compared when nobody has the name, so that the time taken does not tell. */
     private final String nobody = passwords.encode("nobody");
-    private final Map<String, Tries> tries = new ConcurrentHashMap<>();
+    private final Tries tries = new Tries();
+    /** Checking a password is slow on purpose, so only a few at once, or strangers could keep the PC busy. */
+    private final Semaphore checking = new Semaphore(2);
 
     Accounts(JdbcClient db, @Value("${knowledge.allowed-host}") String host, @Value("${server.port}") int port,
              @Value("${knowledge.reset-owner-password}") boolean resetOwner) {
@@ -86,24 +85,29 @@ public class Accounts {
         return newKey(db.sql("select id from account where owner").query(Long.class).single(), Kind.LOGIN, "");
     }
 
-    /** @return the key for this device */
-    String logIn(String name, String password) {
-        String id = login(name);
-        Instant now = Instant.now();
-        Tries before = tries.get(id);
-        if (before != null && before.blockedUntil().isAfter(now)) {
-            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many wrong passwords. Try again in a minute.");
-        }
+    /**
+     * @param place where the request comes from
+     * @return the key for this device
+     */
+    String logIn(String name, String password, String place) {
         Optional<Stored> found = db.sql("select id, name, owner, password from account where login = :login and password is not null")
-                .param("login", id).query(Stored.class).optional();
-        boolean right = passwords.matches(normal(password), found.map(Stored::password).orElse(nobody));
+                .param("login", login(name)).query(Stored.class).optional();
+        // At the PC itself strangers cannot lock anyone out.
+        Long account = place.equals(AT_THE_PC) ? null : found.map(Stored::id).orElse(null);
+        if (tries.blocked(place, account, Instant.now()) || !checking.tryAcquire()) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many tries. Wait a few minutes, then try again.");
+        }
+        boolean right;
+        try {
+            right = passwords.matches(normal(password), found.map(Stored::password).orElse(nobody));
+        } finally {
+            checking.release();
+        }
         if (found.isEmpty() || !right) {
-            if (tries.size() > 1000) tries.clear();
-            tries.merge(id, new Tries(1, Instant.EPOCH), (old, one) -> old.failed() + 1 >= FREE_TRIES
-                    ? new Tries(0, now.plus(BLOCK)) : new Tries(old.failed() + 1, Instant.EPOCH));
+            tries.wrong(place, account, Instant.now());
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "The name or the password is wrong");
         }
-        tries.remove(id);
+        tries.right(place);
         db.sql("delete from account_key where kind = 'LOGIN' and used_at < :old").param("old", old(LOGIN_LASTS)).update();
         return newKey(found.get().id(), Kind.LOGIN, "");
     }

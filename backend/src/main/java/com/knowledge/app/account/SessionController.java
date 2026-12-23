@@ -1,5 +1,7 @@
 package com.knowledge.app.account;
 
+import java.util.Arrays;
+
 import com.knowledge.app.account.CurrentAccount.Account;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -49,7 +51,7 @@ class SessionController {
     @PostMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void logIn(@Valid @RequestBody Login input, HttpServletRequest request, HttpServletResponse response) {
-        AccountFilter.keep(request, response, accounts.logIn(input.name(), input.password()));
+        AccountFilter.keep(request, response, accounts.logIn(input.name(), input.password(), place(request)));
     }
 
     @DeleteMapping
@@ -69,6 +71,16 @@ class SessionController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void join(@Valid @RequestBody Join input, HttpServletRequest request, HttpServletResponse response) {
         AccountFilter.keep(request, response, accounts.join(input.token(), input.name(), input.password()));
+    }
+
+    /** Tailscale names the sender itself and drops what the sender claims. */
+    private static String place(HttpServletRequest request) {
+        if (isAtThePc(request)) return Accounts.AT_THE_PC;
+        String sender = request.getHeader("X-Forwarded-For");
+        if (sender == null) return "unknown";
+        String[] parts = sender.split(":");
+        // One connection has a whole range of the long addresses, which differ after the first four parts.
+        return parts.length > 4 ? String.join(":", Arrays.copyOf(parts, 4)) : sender;
     }
 
     /** Tailscale also reaches the app through localhost, but always says for whom. */
