@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.*;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -12,6 +14,7 @@ import java.util.List;
 
 import com.jayway.jsonpath.JsonPath;
 import com.knowledge.app.model.LocalModel;
+import com.knowledge.app.model.LocalModel.ModelException;
 import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -119,6 +122,12 @@ class AccountTest {
         send(put("/api/expressions/" + quote).cookie(ann), "{\"text\": \"x\"}").andExpect(status().isNotFound());
         send(post("/api/principles/" + mine + "/expressions").cookie(ann), "{\"text\": \"x\"}").andExpect(status().isNotFound());
         send(put("/api/connections/" + hers + "/" + mine).cookie(ann), "{}").andExpect(status().isNotFound());
+        send(post("/api/principles/" + hers + "/merge").cookie(ann), "{\"other\": " + mine + "}").andExpect(status().isNotFound());
+        send(post("/api/principles/" + mine + "/merge").cookie(ann), "{\"other\": " + hers + "}").andExpect(status().isNotFound());
+        ModelException off = mock();
+        doThrow(off).when(model).embed(any());
+        send(post("/api/matches").cookie(ann), "{\"texts\": [\"secret words on habits\"]}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.principles", hasSize(1))).andExpect(jsonPath("$.principles[0].id").value(hers));
         send(post("/api/inbox/" + item + "/file").cookie(ann), "{\"principleId\": " + hers + ", \"expression\": {\"text\": \"x\"}}")
                 .andExpect(status().isNotFound());
         send(put("/api/categories/" + category).cookie(ann), "{\"name\": \"x\"}").andExpect(status().isNotFound());

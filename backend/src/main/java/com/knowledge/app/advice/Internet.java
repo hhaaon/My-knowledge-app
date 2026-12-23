@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import com.knowledge.app.matching.LibrarySearch;
+import com.knowledge.app.matching.Words;
 import com.knowledge.app.account.CurrentAccount;
 import com.knowledge.app.matching.TextVectors;
 import com.knowledge.app.model.LocalModel;

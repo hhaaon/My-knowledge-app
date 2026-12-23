@@ -49,7 +49,7 @@ class PictureTest {
     void onePrinciple() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
         TestAccount.only(db);
-        db.execute("truncate principle cascade");
+        TestAccount.empty(db, "principle cascade");
         id = db.queryForObject("insert into principle (title, statement, created_at, updated_at) "
                 + "values ('Rest', 'Sleep.', now(), now() - interval '1 hour') returning id", Long.class);
         when(scenes.scene(anyString(), anyString())).thenReturn("A sleeping cat");

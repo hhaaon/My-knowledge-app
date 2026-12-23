@@ -14,11 +14,12 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.function.Consumer;
 
+import com.knowledge.app.matching.LibrarySearch;
 import com.knowledge.app.advice.Internet.InternetException;
 import com.knowledge.app.advice.Internet.Passage;
-import com.knowledge.app.advice.LibrarySearch.Idea;
-import com.knowledge.app.advice.LibrarySearch.Match;
-import com.knowledge.app.advice.LibrarySearch.Quote;
+import com.knowledge.app.matching.LibrarySearch.Idea;
+import com.knowledge.app.matching.LibrarySearch.Match;
+import com.knowledge.app.matching.LibrarySearch.Quote;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
 import com.knowledge.app.account.TestAccount;
@@ -57,7 +58,7 @@ class AdviceTest {
     void twoPrinciples() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
         TestAccount.only(db);
-        db.execute("truncate category, person, tag, source, principle, principle_tag, inbox_item, expression, embedding cascade");
+        TestAccount.empty(db, "category, person, tag, source, principle, principle_tag, inbox_item, expression, embedding cascade");
         when(model.embeddingModel()).thenReturn("test-embedding");
         library.prepare();   // forgets what earlier tests left in memory
         rest = principle("Rest is part of the work");
@@ -156,6 +157,36 @@ class AdviceTest {
         var ideas = List.of(early, control);
         assertThat(Adviser.misattributed("Start small, as Ann says [1]. Dan calls it \"a question\" [1].", ideas)).containsExactly("Ann");
         assertThat(Adviser.misattributed("Ann said \"Row your own boat.\" [2]\nKeep going [1, 2].", ideas)).isEmpty();
+    }
+
+    @Test
+    void showsThePrinciplesClosestToAnIdea() throws Exception {
+        String idea = """
+                {"texts": ["Never take a risk that ends it all", " "], "except": %s}""";
+        mvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON).content(idea.formatted("null")))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.byMeaning").value(true))
+                .andExpect(jsonPath("$.principles.length()").value(2))
+                .andExpect(jsonPath("$.principles[0].id").value(ruin))
+                .andExpect(jsonPath("$.principles[0].quote.text").value("Stay in the game."))
+                .andExpect(jsonPath("$.principles[1].quote").isEmpty());
+        mvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON).content(idea.formatted(ruin)))
+                .andExpect(jsonPath("$.principles.length()").value(1)).andExpect(jsonPath("$.principles[0].id").value(rest));
+        // The idea itself is not kept: only the library's two principles and a quote.
+        assertThat(db.queryForObject("select count(*) from embedding", Long.class)).isEqualTo(3);
+        mvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON).content("{}")).andExpect(status().isBadRequest());
+        mvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON).content("{\"texts\": [\" \"]}"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.principles").isEmpty());
+    }
+
+    @Test
+    void comparesAnIdeaByWordsWhenTheModelIsOff() throws Exception {
+        principle("The work of others");
+        ModelException off = mock();
+        doThrow(off).when(model).embed(any());
+        mvc.perform(post("/api/matches").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"texts\": [\"Work needs a rest\"]}")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.byMeaning").value(false)).andExpect(jsonPath("$.principles[0].id").value(rest))
+                .andExpect(jsonPath("$.principles.length()").value(2));   // "Avoid ruin" shares no word
     }
 
     @Test

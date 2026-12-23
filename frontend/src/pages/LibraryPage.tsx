@@ -7,6 +7,7 @@ import { useCategoryColor } from '../components/useCategoryColor'
 import { DailyQuote } from '../components/DailyQuote'
 import { ErrorNote } from '../components/ErrorNote'
 import { PrincipleFields } from '../components/Fields'
+import { ClosestPrinciples, type Picked } from '../components/PrinciplePicker'
 import { WritingHelp } from '../components/WritingHelp'
 import { expressionDraft, expressionInput, principleDraft, principleInput } from '../components/forms'
 import { Avatar } from '../components/look'
@@ -130,15 +131,19 @@ function NewPrinciple() {
   const [draft, setDraft] = useState(principleDraft())
   const [quote, setQuote] = useState('')
   const [person, setPerson] = useState('')
+  /** One they already have, which gets this wording instead. */
+  const [existing, setExisting] = useState<Picked | null>(null)
   const [clientId] = useState(() => crypto.randomUUID())
   const navigate = useNavigate()
+  const own = [draft.title, draft.statement].map((t) => t.trim()).filter(Boolean).join('\n\n')
   const create = useChange(async () => {
-    if (!quote.trim()) return (await api<PrincipleDetail>('POST', '/principles', principleInput(draft))).id
+    const wording = quote.trim() || (existing ? own : '')
+    if (!wording) return (await api<PrincipleDetail>('POST', '/principles', principleInput(draft))).id
     // Through the Inbox: principle and quote are then saved together, and if that fails the quote is not lost.
-    const item = await api<InboxItem>('POST', '/inbox', { text: quote, person, clientId })
+    const item = await api<InboxItem>('POST', '/inbox', { text: wording, person, clientId })
     const filed = await api<{ principleId: number }>('POST', `/inbox/${item.id}/file`, {
-      newPrinciple: principleInput(draft),
-      expression: expressionInput(expressionDraft({ text: quote, person })),
+      ...(existing ? { principleId: existing.id } : { newPrinciple: principleInput(draft) }),
+      expression: expressionInput(expressionDraft({ text: wording, person })),
       markDone: true,
     })
     return filed.principleId
@@ -153,10 +158,23 @@ function NewPrinciple() {
           <input value={person} onChange={(e) => setPerson(e.target.value)} />
         </label>
       )}
-      <WritingHelp text={quote} draft={draft} onChange={setDraft} />
-      <PrincipleFields draft={draft} onChange={setDraft} />
+      {existing ? (
+        <>
+          <p>{quote.trim() ? 'The quote' : 'Your wording'} is added as another version of:</p>
+          <p className="chosen">{existing.title}</p>
+        </>
+      ) : (
+        <>
+          <WritingHelp text={quote} draft={draft} onChange={setDraft} />
+          <PrincipleFields draft={draft} onChange={setDraft} />
+          <ClosestPrinciples texts={[quote, own]} heading="Do you already have it?" onPick={setExisting} />
+        </>
+      )}
       <ErrorNote error={create.error} />
-      <button className="primary" disabled={create.isPending}>Create principle</button>
+      <div className="row">
+        <button className="primary" disabled={create.isPending}>{existing ? 'Add to this principle' : 'Create principle'}</button>
+        {existing && <button type="button" className="quiet" onClick={() => setExisting(null)}>It is a new principle</button>}
+      </div>
     </form>
   )
 }

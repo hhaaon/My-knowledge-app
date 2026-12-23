@@ -10,9 +10,10 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.regex.Pattern;
 
+import com.knowledge.app.matching.LibrarySearch;
 import com.knowledge.app.advice.Internet.InternetException;
 import com.knowledge.app.advice.Internet.Passage;
-import com.knowledge.app.advice.LibrarySearch.Match;
+import com.knowledge.app.matching.LibrarySearch.Match;
 import com.knowledge.app.model.Language;
 import com.knowledge.app.model.LocalModel;
 import org.springframework.stereotype.Component;

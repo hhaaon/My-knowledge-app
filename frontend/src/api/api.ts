@@ -23,6 +23,12 @@ export type PrincipleSummary = {
   expressionCount: number
 }
 export type PrincipleDetail = Omit<PrincipleSummary, 'people' | 'expressionCount'> & { expressions: Expression[] }
+/** Principles close to an idea, best first. The quote is the wording that comes closest, if it is not the principle's own. */
+export type Matches = {
+  /** False when the search model is off and only words were compared. */
+  byMeaning: boolean
+  principles: { id: number; title: string; statement: string; quote: { text: string; person: string | null } | null }[]
+}
 /** Made by the user between two principles; a and b are in no particular order. */
 export type Connection = { a: number; b: number; note: string }
 export type PersonDetail = {

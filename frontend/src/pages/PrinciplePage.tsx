@@ -7,6 +7,7 @@ import { ask } from '../components/ask'
 import { Connections } from '../components/Connections'
 import { WritingHelp } from '../components/WritingHelp'
 import { useCategoryColor } from '../components/useCategoryColor'
+import { Merge } from '../components/Merge'
 import { ErrorNote } from '../components/ErrorNote'
 import { ExpressionCard } from '../components/ExpressionCard'
 import { ExpressionFields, PrincipleFields } from '../components/Fields'
@@ -18,7 +19,7 @@ export function PrinciplePage() {
   const { id } = useParams()
   const categoryColor = useCategoryColor()
   const navigate = useNavigate()
-  const [editing, setEditing] = useState<'principle' | 'new' | number | null>(null)
+  const [editing, setEditing] = useState<'principle' | 'merge' | 'new' | number | null>(null)
   const principle = useQuery({ queryKey: ['principle', id], queryFn: () => get<PrincipleDetail>(`/principles/${id}`) })
   const remove = useChange(() => api('DELETE', `/principles/${id}`), () => navigate('/'))
   const removeExpression = useChange((expressionId: number) => api('DELETE', `/expressions/${expressionId}`))
@@ -39,6 +40,7 @@ export function PrinciplePage() {
             <Listen of="this principle and everyone’s wording"
               items={[`principle/${p.id}`, ...p.expressions.map((e) => `expression/${e.id}` as const)]} />
             <button onClick={() => setEditing('principle')}>Edit</button>
+            <button className="quiet" onClick={() => setEditing('merge')}>Merge</button>
             <button className="quiet" onClick={async () => {
               if (await ask({
                 title: `Delete “${p.title}”?`,
@@ -51,6 +53,7 @@ export function PrinciplePage() {
         </section>
       )}
       <ErrorNote error={remove.error ?? removeExpression.error} />
+      {editing === 'merge' && <Merge key={`merge-${p.id}`} principle={p} onClose={close} />}
       {editing !== 'principle' && <PicturePanel key={p.id} id={p.id} title={p.title} />}
 
       <h2>How people put it ({p.expressions.length})</h2>

@@ -1,9 +1,10 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { api, get, useChange, type InboxItem, type InboxStatus, type PrincipleSummary } from '../api/api'
+import { api, get, useChange, type InboxItem, type InboxStatus } from '../api/api'
 import { ErrorNote } from '../components/ErrorNote'
 import { ExpressionFields, PrincipleFields } from '../components/Fields'
+import { PrinciplePicker, type Picked } from '../components/PrinciplePicker'
 import { WritingHelp } from '../components/WritingHelp'
 import { expressionDraft, expressionInput, guessSourceType, principleDraft, principleInput } from '../components/forms'
 
@@ -20,8 +21,7 @@ export function FileItemPage() {
 function FileItem({ item }: { item: InboxItem }) {
   const navigate = useNavigate()
   const original = useRef<HTMLTextAreaElement>(null)
-  const [target, setTarget] = useState<{ id: number; title: string } | 'new' | null>(null)
-  const [search, setSearch] = useState('')
+  const [target, setTarget] = useState<Picked | 'new' | null>(null)
   const [principle, setPrinciple] = useState({ ...principleDraft(), ...item.principle })
   const [expression, setExpression] = useState({
     ...expressionDraft({
@@ -31,11 +31,6 @@ function FileItem({ item }: { item: InboxItem }) {
   })
 
   const open = useQuery({ queryKey: ['inbox', 'OPEN'], queryFn: () => get<InboxItem[]>('/inbox?status=OPEN') })
-  const matches = useQuery({
-    queryKey: ['principles', 'filing', search],
-    queryFn: () => get<PrincipleSummary[]>(`/principles?${new URLSearchParams({ q: search })}`),
-    placeholderData: keepPreviousData,
-  })
 
   function next() {
     const others = open.data?.filter((i) => i.id !== item.id) ?? []
@@ -88,24 +83,15 @@ function FileItem({ item }: { item: InboxItem }) {
           {target === null ? (
             <>
               {item.principle && <p>Proposed: <strong>{item.principle.title}</strong>. Check first if you already have it.</p>}
-              <input type="search" aria-label="Search principles" placeholder="Search your principles"
-                value={search} onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} />
-              <ErrorNote error={matches.error} />
-              <ul className="list picks">
-                {matches.data?.map((p) => (
-                  <li key={p.id}>
-                    <button type="button" onClick={() => setTarget(p)}>
-                      <strong>{p.title}</strong>{p.category && <span className="muted"> · {p.category}</span>}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-              {matches.data?.length === 0 && <p>No matching principle.</p>}
-              <button type="button" onClick={() => {
-                setPrinciple({ ...principle, title: principle.title || search })
-                setTarget('new')
-              }}>It is a new principle</button>
+              <PrinciplePicker heading="Closest to this idea" onPick={setTarget}
+                texts={[expression.text, item.principle ? `${principle.title}. ${principle.statement}` : '']}>
+                {(search) => (
+                  <button type="button" onClick={() => {
+                    setPrinciple({ ...principle, title: principle.title || search })
+                    setTarget('new')
+                  }}>It is a new principle</button>
+                )}
+              </PrinciplePicker>
             </>
           ) : (
             <>

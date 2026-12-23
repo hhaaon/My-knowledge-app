@@ -55,8 +55,8 @@ class DocumentTest {
     void emptyTestDatabase() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
         TestAccount.only(db);
-        db.execute("truncate document cascade");
-        db.execute("truncate inbox_item cascade");
+        TestAccount.empty(db, "document cascade");
+        TestAccount.empty(db, "inbox_item cascade");
         // The same first letter means the same idea.
         when(model.embed(anyList())).thenAnswer(call -> call.<List<String>>getArgument(0).stream()
                 .map(t -> t.startsWith("S") ? new float[] {1, 0} : new float[] {0, 1}).toList());
@@ -251,7 +251,7 @@ class DocumentTest {
         assertThat(db.queryForObject("select string_agg(text, '' order by number) from document_section", String.class).strip()).isEqualTo(text.strip());
 
         // Impatient, or without the model.
-        db.execute("truncate document cascade");
+        TestAccount.empty(db, "document cascade");
         doThrow(new ModelException("Ollama is not running.", null)).when(model).ask(any(), any(), any(), any(), anyDouble(), anyInt());
         int other = add(text);
         assertThat(JsonPath.<String>read(detail(other), "$.document.status")).isEqualTo("PREPARING");

@@ -1,8 +1,9 @@
-package com.knowledge.app.advice;
+package com.knowledge.app.matching;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -13,7 +14,6 @@ import java.util.concurrent.TimeUnit;
 
 import com.knowledge.app.account.Accounts;
 import com.knowledge.app.account.CurrentAccount;
-import com.knowledge.app.matching.TextVectors;
 import com.knowledge.app.model.LocalModel;
 import com.knowledge.app.model.LocalModel.ModelException;
 import jakarta.annotation.PreDestroy;
@@ -24,14 +24,14 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Finds the principles that may help with a question, by meaning and in any language. */
+/** Finds principles by meaning and in any language: those that may help with a question, or say the same as an idea. */
 @Component
-class LibrarySearch {
-    record Quote(String text, String person) {}
+public class LibrarySearch {
+    public record Quote(String text, String person) {}
     /** @param labels category and tags */
-    record Idea(long id, String title, String statement, String labels, List<Quote> quotes) {
+    public record Idea(long id, String title, String statement, String labels, List<Quote> quotes) {
         /** What is compared with the question. A long text is judged by its beginning. */
-        List<String> texts() {
+        public List<String> texts() {
             List<String> texts = new ArrayList<>();
             texts.add(shorten(title + ". " + statement + (labels.isEmpty() ? "" : " (" + labels + ")"), 1000));
             quotes.forEach(q -> texts.add(shorten(q.text(), 1000)));
@@ -39,7 +39,12 @@ class LibrarySearch {
         }
     }
     /** @param closeness from 0 to 1, or 1 when only words could be compared */
-    record Match(Idea idea, double closeness) {}
+    public record Match(Idea idea, double closeness) {}
+
+    /** @param quote the wording that is closest, or null when that is the principle's own */
+    public record Near(long id, String title, String statement, Quote quote) {}
+    /** @param byMeaning false when only words could be compared */
+    public record Closest(boolean byMeaning, List<Near> principles) {}
 
     private static final Logger log = LoggerFactory.getLogger(LibrarySearch.class);
     /** Themes named by the model are less certain than the question itself. */
@@ -79,7 +84,7 @@ class LibrarySearch {
         worker.shutdownNow();
     }
 
-    void prepare() {
+    public void prepare() {
         // Of everybody at once, or one library would push out the others.
         List<String> texts = accounts.all().stream().flatMap(a -> CurrentAccount.call(a, () -> texts(all())).stream()).toList();
         vectors.keepOnly(texts);
@@ -87,7 +92,7 @@ class LibrarySearch {
     }
 
     /** Best first. */
-    List<Match> find(String question, Collection<String> themes) {
+    public List<Match> find(String question, Collection<String> themes) {
         List<Idea> ideas = all();
         if (ideas.isEmpty()) return List.of();
         try {
@@ -105,6 +110,53 @@ class LibrarySearch {
                     .sorted(Comparator.comparingLong((Idea i) -> Words.shared(words, String.join(" ", i.texts()))).reversed())
                     .map(idea -> new Match(idea, 1)).toList();
         }
+    }
+
+    /**
+     * The principles most like an idea, best first. They are never called the same: in trials with 36 sayings the right
+     * one was among the first five 23 times out of 24, but no degree of closeness told the same idea from a similar one.
+     *
+     * @param texts the idea in one or more wordings
+     * @param except a principle to leave out, or null
+     */
+    public Closest closest(List<String> texts, Long except, int limit) {
+        List<Idea> ideas = all().stream().filter(i -> except == null || i.id() != except).toList();
+        if (ideas.isEmpty() || texts.isEmpty()) return new Closest(true, List.of());
+        record Scored(Idea idea, int text, double score) {}
+        List<Scored> scored = new ArrayList<>();
+        boolean byMeaning = true;
+        try {
+            List<float[]> asked = model.embed(texts.stream().map(t -> shorten(t, 1000)).toList());
+            vectors.prepare(texts(ideas), PREPARE_NOW);
+            Map<String, float[]> ready = vectors.ready(texts(ideas));
+            for (Idea idea : ideas) {
+                for (int i = 0; i < idea.texts().size(); i++) {
+                    float[] vector = ready.get(idea.texts().get(i));
+                    if (vector == null) continue;
+                    double best = asked.stream().mapToDouble(a -> TextVectors.similarity(vector, a)).max().orElse(0);
+                    scored.add(new Scored(idea, i, best));
+                }
+            }
+        } catch (ModelException e) {
+            log.warn("Comparing by words only: {}", e.getMessage());
+            byMeaning = false;
+            Set<String> asked = Words.of(String.join(" ", texts));
+            Map<String, Integer> uses = new HashMap<>();
+            ideas.forEach(idea -> Words.of(String.join(" ", idea.texts())).forEach(w -> uses.merge(w, 1, Integer::sum)));
+            for (Idea idea : ideas) {
+                for (int i = 0; i < idea.texts().size(); i++) {
+                    // A word found in many principles says little about any of them.
+                    double score = Words.of(idea.texts().get(i)).stream().filter(asked::contains)
+                            .mapToDouble(w -> 1.0 / uses.get(w)).sum();
+                    if (score > 0) scored.add(new Scored(idea, i, score));
+                }
+            }
+        }
+        Map<Long, Scored> best = new LinkedHashMap<>();
+        scored.stream().sorted(Comparator.comparingDouble(Scored::score).reversed())
+                .forEach(s -> best.putIfAbsent(s.idea().id(), s));
+        return new Closest(byMeaning, best.values().stream().limit(limit).map(s -> new Near(s.idea().id(), s.idea().title(),
+                s.idea().statement(), s.text() == 0 ? null : s.idea().quotes().get(s.text() - 1))).toList());
     }
 
     /** The best of its statement and all its quotes counts, so new quotes make an idea easier to find. */
@@ -141,7 +193,7 @@ class LibrarySearch {
         return List.copyOf(ideas.values());
     }
 
-    static String shorten(String text, int length) {
+    public static String shorten(String text, int length) {
         String line = text.replaceAll("\\s+", " ").strip();
         return line.length() <= length ? line : line.substring(0, length) + "…";
     }

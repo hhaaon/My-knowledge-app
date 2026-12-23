@@ -49,7 +49,7 @@ class ApiTest {
     void emptyTestDatabase() {
         assertThat(db.queryForObject("select current_database()", String.class)).endsWith("_test");
         TestAccount.only(db);
-        db.execute("truncate category, person, tag, source, principle, principle_tag, principle_connection, "
+        TestAccount.empty(db, "category, person, tag, source, principle, principle_tag, principle_connection, "
                 + "inbox_item, expression, person_profile, daily_quote, principle_picture, embedding");
     }
 
@@ -96,6 +96,58 @@ class ApiTest {
         mvc.perform(get("/api/principles")).andExpect(jsonPath("$", hasSize(2)));
         mvc.perform(get("/api/inbox/" + item)).andExpect(jsonPath("$.status").value("OPEN"))
                 .andExpect(jsonPath("$.text").value("Idea one. Idea two."));
+    }
+
+    @Test
+    void mergingLosesNoText() throws Exception {
+        int keep = principle("Habits compound", "Small actions add up", "Growth", "habits");
+        int gone = principle("Repeat it daily", "You are what you repeat", "Life", "daily");
+        int third = principle("Start small", "", "", "small");
+        int fourth = principle("Be patient", "", "", "time");
+        send(post("/api/principles/" + keep + "/expressions"), "{\"text\": \"One percent\", \"person\": \"Ann\"}");
+        send(post("/api/principles/" + gone + "/expressions"), """
+                {"text": "Excellence is a habit", "person": "Ben", "comment": "Mine", "locator": "p. 3",
+                 "source": {"type": "BOOK", "title": "Book B"}}""");
+        for (Object[] c : new Object[][] {{keep, third, "first reason"}, {third, gone, "second reason"},
+                {gone, fourth, "takes time"}, {gone, keep, "nearly the same"}}) {
+            send(put("/api/connections/" + c[0] + "/" + c[1]), "{\"note\": \"" + c[2] + "\"}").andExpect(status().isNoContent());
+        }
+        db.update("insert into principle_picture (principle_id, status, jpeg) values (?, 'DONE', 'x'::bytea)", gone);
+
+        send(post("/api/principles/" + keep + "/merge"), "{\"other\": " + gone + "}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Habits compound")).andExpect(jsonPath("$.category").value("Growth"))
+                .andExpect(jsonPath("$.tags", contains("daily", "habits")))
+                .andExpect(jsonPath("$.expressions[*].text", contains("One percent", "Excellence is a habit",
+                        "Repeat it daily\n\nYou are what you repeat")))
+                .andExpect(jsonPath("$.expressions[1].person").value("Ben"))
+                .andExpect(jsonPath("$.expressions[1].comment").value("Mine"))
+                .andExpect(jsonPath("$.expressions[1].source.title").value("Book B"))
+                .andExpect(jsonPath("$.expressions[2].comment", containsString("nearly the same")));
+        mvc.perform(get("/api/principles/" + gone)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/connections")).andExpect(jsonPath("$", hasSize(2)));
+        assertThat(db.queryForList("select note from principle_connection where a_id = ? order by b_id", String.class, keep))
+                .containsExactly("first reason\nsecond reason", "takes time");
+        assertThat(db.queryForList("select principle_id from principle_picture", Integer.class)).containsExactly(keep);
+
+        // A principle without a category takes over the other one's; the higher id can be the one that stays.
+        send(post("/api/principles/" + third + "/merge"), "{\"other\": " + keep + "}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.category").value("Growth")).andExpect(jsonPath("$.expressions", hasSize(4)));
+    }
+
+    @Test
+    void aFailedMergeChangesNothing() throws Exception {
+        int one = principle("One", "", "", "a");
+        send(post("/api/principles/" + one + "/merge"), "{\"other\": " + one + "}").andExpect(status().isBadRequest());
+        send(post("/api/principles/" + one + "/merge"), "{\"other\": 999999}").andExpect(status().isNotFound());
+        send(post("/api/principles/999999/merge"), "{\"other\": " + one + "}").andExpect(status().isNotFound());
+        send(post("/api/principles/" + one + "/merge"), "{}").andExpect(status().isBadRequest());
+        mvc.perform(get("/api/principles/" + one)).andExpect(jsonPath("$.expressions", hasSize(0)));
+    }
+
+    private int principle(String title, String statement, String category, String tag) throws Exception {
+        return read(send(post("/api/principles"), """
+                {"title": "%s", "statement": "%s", "category": "%s", "tags": ["%s"]}""".formatted(title, statement, category, tag))
+                .andExpect(status().isCreated()), "$.id");
     }
 
     @Test

@@ -8,6 +8,7 @@ How to set up the app and use each feature. For an overview, see the [README](..
 - [Use it on your iPhone](#use-it-on-your-iphone)
 - [Use it without Tailscale on the phone](#use-it-without-tailscale-on-the-phone)
 - [Invite other people](#invite-other-people)
+- [Keep every idea once](#keep-every-idea-once)
 - [Ask for advice](#ask-for-advice)
 - [Read a document](#read-a-document)
 - [Get help with the wording](#get-help-with-the-wording)
@@ -136,6 +137,22 @@ Good to know:
 - **Your keys stay yours.** ElevenLabs and Tavily are used only for you. The others hear the browser's voice, and their facts come from Wikipedia.
 - **Forgotten passwords.** Press **New password link** next to their name and send them the link.
 - **Remove** deletes a person's account and whole library for good. If you shared the PC with them in Tailscale, stop that too.
+
+## Keep every idea once
+
+When you file an idea from the Inbox, the app shows the five principles closest in meaning, also when one is in English and the other in Vietnamese. Choose one to add the idea to it as another version, or press **It is a new principle**. You see the same list while you write a new principle in the Library.
+
+The list is a hint, not a verdict: the closest principle is often related without being the same. If what you expect is missing, search for it.
+
+**Merge two principles** that turn out to say the same:
+
+1. Open one of them, press **Merge** and choose the other.
+2. Choose which title and explanation should stay.
+3. Press **Merge the two**.
+
+All versions, tags and connections come together, and the other title and explanation are kept as a version. The principle that stays keeps its own category and picture, and takes over the other's only if it has none. A merge cannot be undone.
+
+This uses the free search model `bge-m3` on your PC. When Ollama is off, the app compares words instead and says so.
 
 ## Ask for advice
 

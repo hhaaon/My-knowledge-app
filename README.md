@@ -14,6 +14,7 @@ It runs on your own computer, works on your iPhone over a private connection, an
 
 - **Quick capture.** Save a thought in seconds and sort it later. On the iPhone this also works offline.
 - **One idea, many voices.** Browse by category, tag, person or search, and see how different people put the same idea.
+- **No duplicates.** When you file an idea, see the principles closest in meaning, in English or Vietnamese. Merge two that say the same without losing a word.
 - **Advice from your own library.** Ask a question and get an answer built on your principles, with links to the ones it used. Facts are looked up on Wikipedia when needed. Questions and answers are never stored.
 - **A map of your ideas.** See how principles connect, and let a local model suggest links you missed.
 - **Read a whole book, or just one chapter.** Give it a PDF, EPUB, Word or text file and pick the chapters you want. A local model goes through them and lists the principles, each with the exact passage and page, and you choose which to keep.
@@ -106,7 +107,6 @@ cd frontend; npm run build; npm run lint
 
 In development. Next:
 
-- [ ] Suggest matching principles by meaning, and merge duplicates
 - [ ] Import notes from Obsidian
 
 ## Licence
